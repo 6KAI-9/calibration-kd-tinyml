@@ -7,7 +7,7 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** In progress — 8 of 16 tasks done.
+**P0 — Scaffolding, split lock, op support.** In progress — 9 of 16 tasks done.
 
 **Next action:** start the Hugging Face fetch (§6.0), then 0.7 — `scripts/build_manifest.py`
 against the parquet-shard layout, **not** a TFDS layout. Acquisition is decided: `validation`
@@ -31,7 +31,7 @@ stays `subsample: null` in config until then; the agent must not decide that one
 ## Sequence position
 
 ```
-P0  █████░░░░░  8/16 tasks
+P0  ██████░░░░  9/16 tasks
 P1  ░░░░░░░░░░  blocked by P0
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
@@ -91,7 +91,7 @@ as they are discovered.
 - [ ] 0.10 `scripts/audit_subgroups.py` → counts reproduce ROADMAP §21 exactly
 - [ ] 0.11 `test_split_arithmetic` — lighting slices sum to 18,582
 - [x] 0.12 `src/models/evidential_head.py` — ReLU evidence, both export variants
-- [ ] 0.13 `scripts/test_tflite_ops.py` on an **untrained** model, both variants
+- [x] 0.13 `scripts/test_tflite_ops.py` on an **untrained** model, both variants
 - [ ] 0.14 Gate 0 run, exit 0, tagged `phase-0-green`
 
 **Gate 0 command:** `make p0`
