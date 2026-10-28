@@ -7,11 +7,17 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** Not started.
+**P0 — Scaffolding, split lock, op support.** In progress — 5 of 14 tasks done.
 
-**Next action:** ROADMAP.md §0.3 — create the `uv` environment and confirm TF sees the GPU.
+**Next action:** 0.6 — `configs/experiment_schema.yaml`. Acceptance test `tests/test_schema.py`
+is written and not yet run.
 
-**Blocked on:** nothing.
+**Blocked on:** nothing for 0.6–0.13. Gate 0 (`make p0`) needs `make` in WSL:
+`wsl -d Ubuntu -- sudo apt-get install -y make` (needs the user's sudo password).
+
+**How to run anything:** inside WSL, from the repo root, `source scripts/env.sh` first. It
+selects the venv on ext4 and carries the TF 2.21 cuSOLVER workaround (DECISIONS.md).
+From Windows, call `wsl` from PowerShell; Git Bash rewrites `/mnt/c/...` paths.
 
 **Open decision carried forward:** §5.2 subsample of `train_quality`. Must be resolved before
 P2. Agent must not decide this alone (§17).
@@ -21,7 +27,7 @@ P2. Agent must not decide this alone (§17).
 ## Sequence position
 
 ```
-P0  ░░░░░░░░░░  not started
+P0  ███░░░░░░░  5/14 tasks
 P1  ░░░░░░░░░░  blocked by P0
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
@@ -38,12 +44,12 @@ Positions, not dates. A gap in activity pauses the sequence (§3).
 
 | Item | Value |
 | --- | --- |
-| TF version | _not recorded_ |
-| CUDA / cuDNN | _not recorded_ |
-| GPU / VRAM | _not recorded_ |
-| OS | Windows (device `kaustav-c`) |
-| Python | 3.12 target |
-| Determinism check | _not run_ |
+| TF version | 2.21.0 (Keras 3.15.1), `tensorflow[and-cuda]`, locked in `uv.lock` |
+| CUDA / cuDNN | CUDA 12.5.1 (TF build) / cuDNN 9 (`nvidia-cudnn-cu12` 9.27.0.42); driver 592.82 |
+| GPU / VRAM | NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB |
+| OS | Windows 11 host (device `kaustav-c`); runs in WSL2 Ubuntu 26.04.1, kernel 6.18.33.2-microsoft-standard-WSL2 |
+| Python | 3.12.16 (uv-managed in WSL) |
+| Determinism check | `python scripts/verify_determinism.py` exit 0 on GPU:0 at `6d59ba9` |
 
 A calibration result that cannot be tied to a stack is not a result.
 
@@ -56,21 +62,21 @@ as they are discovered.
 
 | Named in §22 | Installed? | Substitution used |
 | --- | --- | --- |
-| TDD | _unchecked_ | — |
-| `engineering:debug` | _unchecked_ | — |
-| `engineering:code-review` | _unchecked_ | — |
-| `engineering:testing-strategy` | _unchecked_ | — |
-| `data:data-visualization` | _unchecked_ | — |
+| TDD | yes (`superpowers:test-driven-development`) | — |
+| `engineering:debug` | yes | — |
+| `engineering:code-review` | yes | — |
+| `engineering:testing-strategy` | yes | — |
+| `data:data-visualization` | yes | — |
 
 ---
 
 ## Task checkboxes — P0
 
-- [ ] 0.1 `git init`, first commit
-- [ ] 0.2 `CLAUDE.md` present and current
-- [ ] 0.3 `uv` env, TF installed, GPU visible
-- [ ] 0.4 `scripts/verify_determinism.py` written, fails, then passes
-- [ ] 0.5 Environment recorded in §0 above
+- [x] 0.1 `git init`, first commit — `52ae409`
+- [x] 0.2 `CLAUDE.md` present and current — checked against §3/§5, no edit
+- [x] 0.3 `uv` env, TF installed, GPU visible — `fb3abbf`
+- [x] 0.4 `scripts/verify_determinism.py` written, fails, then passes — `6d59ba9`
+- [x] 0.5 Environment recorded in §0 above
 - [ ] 0.6 `configs/experiment_schema.yaml` — full schema per ROADMAP §8.2, every key present
 - [ ] 0.7 `scripts/build_manifest.py` → `manifests/splits_v1.json`
 - [ ] 0.8 SHA-256 computed and hardcoded into the schema
