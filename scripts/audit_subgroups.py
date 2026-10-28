@@ -42,10 +42,16 @@ SUBGROUPS: dict[str, dict[str, str]] = {
 
 
 def subgroup_counts(manifest: dict[str, Any], split: str) -> dict[str, dict[str, int]]:
-    """Number of ``split`` records whose flag is set, for every §21 subgroup."""
+    """Number of ``split`` records whose flag is set, for every §21 subgroup.
+
+    Counts ``flag == 1`` rather than summing: the release marks an unlabelled record with
+    -1 in its flags, which a sum would subtract.
+    """
     columns = manifest["splits"][split]["columns"]
     return {
-        axis: {group: int(sum(columns[flag])) for group, flag in groups.items()}
+        axis: {
+            group: sum(v == 1 for v in columns[flag]) for group, flag in groups.items()
+        }
         for axis, groups in SUBGROUPS.items()
     }
 

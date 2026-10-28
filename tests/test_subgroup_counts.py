@@ -82,6 +82,15 @@ def test_audit_covers_exactly_the_table_5_subgroups() -> None:
     }
 
 
+def test_minus_one_sentinel_is_not_counted() -> None:
+    """The release marks an unlabelled record with -1 in every flag; only == 1 counts."""
+    flags = {f for groups in _audit().SUBGROUPS.values() for f in groups.values()}
+    columns = {f: [1, 0, -1] for f in flags}
+    manifest = {"splits": {"s": {"n": 3, "columns": columns}}}
+    counts = _audit().subgroup_counts(manifest, "s")
+    assert all(n == 1 for groups in counts.values() for n in groups.values())
+
+
 def test_divergence_is_confined_to_the_documented_axes() -> None:
     """Any new mismatch with the paper outside distance/depiction is a fresh stop-and-ask."""
     counts = _validation_counts()
