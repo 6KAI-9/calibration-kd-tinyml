@@ -19,6 +19,9 @@ against the Hugging Face LFS ids. Frame and link cap: DECISIONS.md "CORRECTION" 
 **Blocked on:** nothing for 0.6–0.13. Gate 0 (`make p0`) needs `make` in WSL:
 `wsl -d Ubuntu -- sudo apt-get install -y make` (needs the user's sudo password).
 
+**Environment rule:** never run TensorFlow while the dataset fetch runs — serialise them
+(WSL capped at 8 GB RAM / 8 GB swap, DECISIONS.md).
+
 **How to run anything:** inside WSL, from the repo root, `source scripts/env.sh` first. It
 selects the venv on ext4 and carries the TF 2.21 cuSOLVER workaround (DECISIONS.md).
 From Windows, call `wsl` from PowerShell; Git Bash rewrites `/mnt/c/...` paths.

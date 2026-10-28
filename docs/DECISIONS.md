@@ -259,3 +259,37 @@ Single-stream WSL vs Windows on an identical file showed no consistent stack dif
 interface; whether WARP or the ISP sets the cap was not tested and is not blocking.
 
 Invalidates: nothing (pre-code; no manifest exists yet).
+
+---
+
+## 2026-10-28 — WSL2 memory capped in `.wslconfig`: 8 GB RAM, 8 GB swap
+
+Part of the reproducible environment, in the same category as `scripts/env.sh`: a run that
+depends on how much host RAM the WSL2 VM could take is not tied to a stack.
+
+`C:\Users\chakr\.wslconfig` (host-side; lives outside the repo, so it is recorded here):
+
+```ini
+[wsl2]
+memory=8GB
+swap=8GB
+```
+
+Applied with `wsl --shutdown`; inside WSL, `free` then reports 7 GiB RAM (the remainder is
+kernel-reserved) and 8 GiB swap.
+
+**Why.** Without a cap, WSL2's VM grows into host memory and does not hand it back promptly.
+On 2026-10-28 TensorFlow test runs and the dataset fetch together pushed the host critically
+low on memory, and both background downloads were killed. The download itself was only the
+trigger. **The real reason for the cap is P2:** ResNet-50 teacher training at 224×224 with
+gradient accumulation (§3), plus the teacher-logit cache, is the heaviest host-memory load in
+the build. A fixed ceiling makes its batch size and cache chunking reproducible decisions
+instead of whatever the host happened to have free.
+
+**Operating rule that goes with it:** TensorFlow work and the dataset fetch never run
+concurrently; they are serialised.
+
+Revisit if P2 shows the cap forcing a smaller effective batch than §3 needs, or on new
+hardware. A change here is an environment change and gets its own entry.
+
+Invalidates: nothing (no training has run).
