@@ -26,10 +26,13 @@ against the Hugging Face LFS ids. Frame and link cap: DECISIONS.md "CORRECTION" 
 selects the venv on ext4 and carries the TF 2.21 cuSOLVER workaround (DECISIONS.md).
 From Windows, call `wsl` from PowerShell; Git Bash rewrites `/mnt/c/...` paths.
 
-**Open hazard for P1 (user to decide):** §8.2 names the primary eval `wake_vision_test`, but
-`sealed_splits` and `src/data/sealing.py` use `wv_test` — `is_sealed("wake_vision_test")` is
-False. The P1 loader must not pass config split names straight to the guard; either rename in
-§8.2 or map names in the loader.
+**Deliberate resequence (§3 sequence rule; P3 has NOT started).** While the dataset download
+blocks the rest of P0, work that needs neither data nor TensorFlow is pulled forward:
+3.4 `ece.py`, 3.5 `proper_scores.py`, 3.6 `risk_coverage.py`, temperature scaling from 3.7
+(MC Dropout stays at P3), 5.3 `collect_results.py` against synthetic results JSON, and the
+§13.3 ECE regression fixture. Task IDs keep their phase. P3's gate still needs the evidential
+loss, the trained INT8 diagnostic (3.10) and the rest — none of this makes P3 green. The
+§13.4 100% coverage floor on `src/metrics/` applies from now.
 
 **Open decision carried forward:** §5.2 is two decisions. The **download** frame is DECIDED —
 `validation` + `test` in full, `train_quality` parts 0–1 (104,020 examples). The **training**

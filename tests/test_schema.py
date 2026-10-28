@@ -57,7 +57,7 @@ def test_every_section_and_key_present(schema: dict[str, Any]) -> None:
 
 def test_locked_scope_values(schema: dict[str, Any]) -> None:
     """§5 locked decisions; changing any of these needs an ADR, not a config edit."""
-    assert schema["data"]["train_split"] == "wake_vision_train_quality"
+    assert schema["data"]["train_split"] == "wv_train_quality"
     assert schema["data"]["student_res"] == 96
     assert schema["data"]["teacher_res"] == 224
     assert schema["data"]["normalization"] == "[-1,1]"
@@ -75,6 +75,22 @@ def test_banned_values_absent(schema: dict[str, Any]) -> None:
 
 def test_all_sealed_splits_listed(schema: dict[str, Any]) -> None:
     assert schema["data"]["sealed_splits"] == SEALED
+
+
+def test_split_names_share_the_wv_prefix(schema: dict[str, Any]) -> None:
+    """One prefix everywhere, so config names and sealed names cannot drift apart."""
+    assert schema["data"]["train_split"] == "wv_train_quality"
+    assert schema["data"]["val_split"] == "wv_validation"
+    assert schema["data"]["primary_eval"] == "wv_test"
+
+
+def test_configured_primary_eval_is_sealed(schema: dict[str, Any]) -> None:
+    """The split the config evaluates on must be one the sealing guard actually seals."""
+    from src.data.sealing import is_sealed
+
+    assert is_sealed(schema["data"]["primary_eval"])
+    assert not is_sealed(schema["data"]["train_split"])
+    assert not is_sealed(schema["data"]["val_split"])
 
 
 def test_subsample_left_open(schema: dict[str, Any]) -> None:

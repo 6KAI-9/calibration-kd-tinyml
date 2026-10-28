@@ -350,10 +350,10 @@ run:
   seed: 1
   manifest_sha256: "<locked in P0>"
 data:
-  train_split: wake_vision_train_quality
-  val_split: wake_vision_validation
+  train_split: wv_train_quality
+  val_split: wv_validation
   anchor_eval: vww_test
-  primary_eval: wake_vision_test
+  primary_eval: wv_test
   subsample: null                 # or {size: N, seed: K} — §5.2
   sealed_splits: [wv_test, wv_test_lighting, wv_test_distance,
                   wv_test_depiction, wv_test_gender, wv_test_age]
@@ -592,7 +592,10 @@ Nobody types a metric into `paper/` or `docs/`. CI greps for unsourced numeric p
 - `S = Σα ≥ K` always, for any input (ReLU evidence is non-negative).
 - `p̂ = α/S` sums to 1 within float tolerance.
 - Every ECE variant returns a value in `[0,1]`.
-- Risk–coverage is monotone non-increasing in coverage.
+- Risk–coverage invariants (selective risk itself is **not** monotone in coverage — see
+  DECISIONS.md): cumulative error count is non-decreasing in coverage; risk ∈ [0,1]; risk at
+  full coverage equals the overall error rate; AURC ≥ the optimal AURC for the same
+  predictions (excess AURC ≥ 0).
 - A correction/quantization step never mutates the stored raw prediction.
 - Fixed seed ⇒ byte-identical augmented batch and byte-identical initial weights.
 
@@ -626,7 +629,7 @@ converter op test, full config schema.
 **Runs entirely on `validation` + `test` (43 shards, 19.67 GiB).** Nothing in P0 reads
 `train_quality`; parts 0–1 (60 shards) download in the background (§6.0). Do not idle the
 build on them.
-**Gate command:** `make p0` → `pytest tests/test_manifest* tests/test_sealing* tests/test_tflite_ops -q`
+**Gate command:** `make p0` — runs every check in §15's Gate 0 table.
 
 ### P1 — Baseline (the gate everything rests on)
 Data pipeline from manifest. FP32 MobileNetV1 ×0.25 on `train_quality`. INT8 PTQ. Evaluate

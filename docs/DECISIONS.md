@@ -352,3 +352,56 @@ and distance and depiction are shift-evaluation axes: every N reported for them 
 the manifest, and the paper's counts are quoted only as the published reference.
 
 Invalidates: nothing (no evaluation has run).
+
+---
+
+## 2026-10-28 — One split-name prefix (`wv_*`); §13.2 risk–coverage property corrected
+
+**Split names (user).** §8.2 named the primary eval `wake_vision_test` while `sealed_splits`
+and `src/data/sealing.py` use `wv_test`, so `is_sealed("wake_vision_test")` was False — a
+loader passing config names to the guard would not have sealed the test split. All three
+config split names now share one prefix: `wv_train_quality`, `wv_validation`, `wv_test`.
+`tests/test_schema.py` asserts the configured `primary_eval` is sealed and the train and
+validation splits are not, so the names cannot drift apart again.
+
+**§13.2 risk–coverage (user: "my error").** "Risk–coverage is monotone non-increasing in
+coverage" is false: selective risk is not monotone in either direction (a wrong top-ranked
+prediction followed by correct ones makes risk fall as coverage grows). A test for it either
+fails on valid predictors or gets weakened until it tests nothing. Replaced by four
+invariants that do hold: cumulative error count non-decreasing in coverage; risk ∈ [0,1];
+risk at full coverage = overall error rate; AURC ≥ optimal AURC (excess AURC ≥ 0).
+
+Invalidates: nothing (no loader or metrics code yet).
+
+---
+
+## 2026-10-28 — Metric definitions pinned before implementation (user-approved)
+
+These change reported numbers, so they are fixed before any code exists.
+
+- **ECE bins over [0,1], equal-width 10/15/20.** Binary top-label confidence is ≥ 0.5, so
+  half the bins are structurally empty (15 bins ≈ 7.5 effective). Kept for comparability
+  with the literature (Guo et al.); the paper states the caveat.
+- **Adaptive (equal-mass) ECE, 15 bins: tied confidences stay in one bin.** Bins are formed
+  on distinct confidence values, so the result is independent of input order; a fixture with
+  every confidence at 0.5 yields a single bin. Tested for order-independence.
+- **Two ECE formulations, same code, different input vector.** Headline: top-label —
+  confidence `max(p, 1−p)` against "prediction correct". Secondary: positive-class —
+  `p(person)` against "label is person". Disagreement means class-asymmetric
+  miscalibration that top-label hides.
+- **NLL clips probabilities to [ε, 1−ε] with ε = 1e-12, and reports how many it clipped.**
+  Clipping is asymmetric across artifacts: FP32 and `boundary_int8` evidential outputs
+  satisfy p̂ = α/S ∈ (0,1) and do not clip, but softmax saturates to 1.0 in float32, and a
+  `full_int8` output is itself an int8 tensor whose dequantized grid can hit exactly 0 or 1.
+  Clip counts are therefore recorded **per artifact** (cell × precision × variant) in every
+  results JSON, so clipping is never mistaken for a calibration difference.
+- **Risk–coverage thresholds are the distinct confidence values.** Tied confidences enter
+  together, so the curve and AURC do not depend on input order.
+- **Temperature scaling without scipy.** NLL of softmax(β·z) is convex in β = 1/T; fitted by
+  numpy bisection on its derivative over clean validation. No new dependency, exact under
+  `mypy --strict`.
+- **§13.3 regression fixture is hand-computable:** ~10 samples with dyadic confidences
+  (0.5, 0.625, 0.75, …) so every bin average and the ECE are exact in binary floating
+  point, and the 1e-6 tolerance tests the code, not rounding.
+
+Invalidates: nothing (pre-code).

@@ -104,7 +104,8 @@ describe where you are, it's wrong.
 
 - Every row of the behavioural matrix (§13.1) is an automated test.
 - Property tests (`hypothesis`): `S = Σα ≥ K` always; `p̂` sums to 1; every ECE variant in
-  `[0,1]`; risk–coverage monotone non-increasing in coverage; quantization never mutates the
+  `[0,1]`; risk–coverage: cumulative errors non-decreasing, risk ∈ [0,1], full-coverage risk =
+  error rate, excess AURC ≥ 0 (risk itself is not monotone); quantization never mutates the
   stored raw prediction; fixed seed ⇒ byte-identical batch and initial weights.
 - Regression gates: INT8 size ≤ 325 KB; a fixture predictor's ECE stable to 1e-6 (guards
   against a refactor silently rewriting history); determinism check exits 0.

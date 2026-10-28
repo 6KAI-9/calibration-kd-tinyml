@@ -70,7 +70,7 @@ def test_sealing_raises_through_intermediate_module(tmp_path: Path, entry: str) 
 
 def test_train_path_may_read_unsealed_splits(tmp_path: Path) -> None:
     result = _run_script(
-        tmp_path, "train.py", "wake_vision_validation", via_helper=True
+        tmp_path, "train.py", "wv_validation", via_helper=True
     )
     assert result.returncode == 0, result.stderr
 
@@ -100,7 +100,7 @@ def test_unlisted_wv_test_slice_is_still_sealed() -> None:
 
 @pytest.mark.parametrize(
     "split",
-    ["wake_vision_validation", "wake_vision_train_quality", "vww_test", "wv_testing"],
+    ["wv_validation", "wv_train_quality", "vww_test", "wv_testing"],
 )
 def test_other_splits_are_not_sealed(split: str) -> None:
     assert not is_sealed(split)
