@@ -47,6 +47,12 @@ def test_brier_hand_computed() -> None:
     )
 
 
+def test_brier_scores_positive_class_probability_not_confidence() -> None:
+    """p = 0.2 with y = 1: positive-class (0.2 - 1)^2 = 0.64; top-label conf 0.8 would differ."""
+    assert brier(np.array([0.2]), np.array([1])) == pytest.approx(0.64)
+    assert brier(np.array([0.2]), np.array([0])) == pytest.approx(0.04)
+
+
 def test_brier_extremes() -> None:
     assert brier(np.array([1.0, 0.0]), np.array([1, 0])) == 0.0
     assert brier(np.array([0.0, 1.0]), np.array([1, 0])) == 1.0

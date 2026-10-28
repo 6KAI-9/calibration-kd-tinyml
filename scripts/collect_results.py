@@ -105,6 +105,7 @@ def table1(results: Sequence[RunResult]) -> Table:
         "Accuracy",
         *METRICS,
         "NLL clipped",
+        "Ties p=0.5",
         "AURC",
         "Seeds",
     ]
@@ -117,6 +118,7 @@ def table1(results: Sequence[RunResult]) -> Table:
                 _summary([r.metrics.accuracy for r in rs]),
                 *(_summary([get(r) for r in rs]) for get in METRICS.values()),
                 _summary([float(r.metrics.nll_clipped) for r in rs], digits=1),
+                _summary([float(r.metrics.n_ties) for r in rs], digits=1),
                 _summary([r.metrics.aurc for r in rs]),
                 str(len(rs)),
             ]

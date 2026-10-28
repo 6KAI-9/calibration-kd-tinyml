@@ -4,8 +4,9 @@ One JSON per (artifact x eval split x baseline). Everything that enters a table 
 ``docs/`` or ``paper/`` comes from these files through ``scripts/collect_results.py``
 (§12.7). A record without a git commit SHA is not a result and is rejected.
 
-``nll_clipped`` is mandatory: clipping is asymmetric across artifacts (DECISIONS.md) and
-must travel with every NLL so it is never mistaken for a calibration difference.
+``nll_clipped`` and ``n_ties`` are mandatory: NLL clipping is asymmetric across artifacts,
+and exact ``p == 0.5`` ties (sent to "no person" by argmax) measure how often the evidential
+head sits at zero evidence (DECISIONS.md). Both travel with every result.
 """
 
 from __future__ import annotations
@@ -64,6 +65,7 @@ class Metrics:
     ece: dict[str, float]
     nll: float
     nll_clipped: int
+    n_ties: int
     brier: float
     aurc: float
     excess_aurc: float
@@ -144,13 +146,10 @@ def _parse_metrics(raw: dict[str, Any], n: int) -> Metrics:
     if not isinstance(m["ece"], dict) or set(m["ece"]) != set(ECE_KEYS):
         raise _fail("ece", f"must hold exactly {ECE_KEYS}")
     m["ece"] = {k: _finite(v, f"ece.{k}", 0.0, 1.0) for k, v in m["ece"].items()}
-    clipped = m["nll_clipped"]
-    if (
-        not isinstance(clipped, int)
-        or isinstance(clipped, bool)
-        or not 0 <= clipped <= n
-    ):
-        raise _fail("nll_clipped", f"must be an integer in [0, n={n}]")
+    for key in ("nll_clipped", "n_ties"):
+        count = m[key]
+        if not isinstance(count, int) or isinstance(count, bool) or not 0 <= count <= n:
+            raise _fail(key, f"must be an integer in [0, n={n}]")
     for key in ("size_kb", "arena_kb"):
         if m[key] is not None:
             m[key] = _finite(m[key], key, 0.0, math.inf)

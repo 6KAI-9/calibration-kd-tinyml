@@ -405,3 +405,37 @@ These change reported numbers, so they are fixed before any code exists.
   point, and the 1e-6 tolerance tests the code, not rounding.
 
 Invalidates: nothing (pre-code).
+
+---
+
+## 2026-10-28 — Exact-tie counter, Table 2's saturation mechanism, Brier, §12.7 scope
+
+**`full_int8` clips too (user accepted the correction).** Its α/S output is an int8 tensor;
+the dequantized grid includes exactly 0 and 1. NLL clip counts are therefore recorded per
+artifact. Consequence for Table 2: a `full_int8` − `boundary_int8` NLL gap partly reflects
+**grid saturation** — confident predictions pinned to 0/1 and clipped — and is reported as
+that mechanism, with clip counts beside the NLL, not as a pure calibration difference.
+
+**Exact-tie counter `n_ties` (p̂ == 0.5), required in every results file**, same status as
+`nll_clipped`. With ReLU evidence, e = (0, 0) gives α = (1, 1), S = 2, p̂ = 0.5 exactly — the
+designed zero-evidence state, not a float accident. The argmax tie-break (kept, user
+decision) sends every tie to "no person": a false-negative bias that concentrates under
+shift. Caveat recorded with it: p̂ = 0.5 iff e₁ = e₂, not only at zero evidence. In FP32
+non-zero equality is measure-zero, so ties ≈ zero-evidence events; in `boundary_int8` equal
+non-zero evidence on the int8 grid is plausible; in `full_int8` any p̂ that rounds to the 0.5
+grid point counts. The tie rate is therefore an **upper bound** on evidence collapse, looser
+under INT8. An exact collapse counter (S == K, from evidence; FP32 and `boundary_int8` only)
+was offered and not yet requested.
+
+**Brier is positive-class.** `brier()` scores P(person) against the label, (p − y)², never
+top-label confidence; the two-class sum form is exactly twice it. Documented in
+`paper/methods_metric_conventions.md`.
+
+**§12.7 built, scoped to `paper/` only (user decision).** `scripts/check_unsourced_numbers.py`:
+`paper/tables/` must be byte-identical to a fresh `collect_results.py` run (hand edits and
+stray files fail); elsewhere in `paper/`, decimal / percentage / scientific literals fail
+unless the line carries `<!-- const -->` or `% const` for a definitional constant. ROADMAP.md
+and DECISIONS.md are out of scope — they carry legitimate numbers, and a check that fires on
+them constantly gets disabled. Runs in `make ci`.
+
+Invalidates: nothing (no results exist).

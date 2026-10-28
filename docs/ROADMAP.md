@@ -565,7 +565,10 @@ publishable; an eight-cell grid without them is not.
 ### 12.7 Numbers enter documents programmatically
 
 `scripts/collect_results.py` reads `results/*.json` and emits the LaTeX/Markdown tables.
-Nobody types a metric into `paper/` or `docs/`. CI greps for unsourced numeric patterns.
+Nobody types a metric into `paper/` or `docs/`. CI enforces it on `paper/` with
+`scripts/check_unsourced_numbers.py`: generated tables must match a fresh regeneration,
+and prose numeric literals need a definitional-constant marker. ROADMAP.md and DECISIONS.md
+are out of the check's scope by design (DECISIONS.md).
 
 ---
 

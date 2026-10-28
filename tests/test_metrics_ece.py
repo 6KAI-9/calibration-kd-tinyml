@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
 from src.metrics.ece import (
+    count_exact_ties,
     ece_adaptive,
     ece_equal_width,
     ece_report,
@@ -92,6 +93,25 @@ def test_perfectly_separated_is_calibrated() -> None:
     y = np.array([0, 0, 1, 1])
     report = ece_report(p, y)
     assert all(v == 0.0 for v in report.values())
+
+
+def test_exact_tie_counter_counts_only_exact_half() -> None:
+    p = np.array([0.5, 0.5, 0.25, 0.5000001, 0.4999999, np.float32(0.5)])
+    assert count_exact_ties(p) == 3
+
+
+def test_zero_evidence_state_is_an_exact_tie() -> None:
+    """ReLU evidence e = (0, 0): alpha = (1, 1), S = 2, p = 1/2 exactly — argmax says 'no person'."""
+    alpha = np.array([1.0, 1.0], dtype=np.float32)
+    p_person = alpha[1] / alpha.sum()
+    assert count_exact_ties([p_person]) == 1
+    _, correct = top_label([p_person], [1])
+    assert correct.tolist() == [0]
+
+
+def test_exact_tie_counter_rejects_invalid_input() -> None:
+    with pytest.raises(ValueError, match="empty"):
+        count_exact_ties([])
 
 
 def test_tie_at_half_predicts_no_person() -> None:

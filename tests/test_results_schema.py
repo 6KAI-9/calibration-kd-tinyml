@@ -29,6 +29,18 @@ def test_load_from_file(tmp_path: Path) -> None:
     assert load_result(path).eval.split == "wv_test"
 
 
+def test_tie_count_is_part_of_every_result() -> None:
+    raw = make_result()
+    del raw["metrics"]["n_ties"]
+    with pytest.raises(ValueError, match="n_ties"):
+        parse_result(raw)
+
+
+def test_tie_count_bounded_by_n() -> None:
+    with pytest.raises(ValueError, match="n_ties"):
+        parse_result(make_result(n=10, n_ties=11))
+
+
 def test_clip_count_is_part_of_every_result() -> None:
     raw = make_result()
     del raw["metrics"]["nll_clipped"]

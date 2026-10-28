@@ -21,7 +21,12 @@ from __future__ import annotations
 import numpy as np
 import numpy.typing as npt
 
-from src.metrics._validation import FloatArray, IntArray, scores_and_outcomes
+from src.metrics._validation import (
+    FloatArray,
+    IntArray,
+    scores_and_outcomes,
+    unit_interval,
+)
 
 EQUAL_WIDTH_BINS = (10, 15, 20)
 ADAPTIVE_BINS = 15
@@ -34,6 +39,18 @@ def top_label(
     p, y = scores_and_outcomes(prob_person, labels, "prob_person", "labels")
     predicted = (p > 0.5).astype(np.int64)
     return np.maximum(p, 1.0 - p), (predicted == y).astype(np.int64)
+
+
+def count_exact_ties(prob_person: npt.ArrayLike) -> int:
+    """Number of predictions with ``p == 0.5`` exactly — each one predicted "no person".
+
+    For the ReLU evidential head ``p = 0.5`` exactly iff ``e1 == e2``; the designed
+    zero-evidence state ``e = (0, 0)`` is the main source, so the tie rate is an upper bound
+    on evidence collapse (looser under INT8, where unequal evidence can round to a tie).
+    Reported per artifact, like the NLL clip count (DECISIONS.md).
+    """
+    p = unit_interval(prob_person, "prob_person")
+    return int(np.count_nonzero(p == 0.5))
 
 
 def positive_class(

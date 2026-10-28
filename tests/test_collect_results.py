@@ -49,6 +49,13 @@ def test_table1_reports_clip_counts() -> None:
     assert table.rows[0][table.header.index("NLL clipped")] == "5.0 ± 1.4"
 
 
+def test_table1_reports_exact_tie_counts() -> None:
+    table = _cr().table1(
+        _results(make_result(seed=1, n_ties=10), make_result(seed=2, n_ties=20))
+    )
+    assert table.rows[0][table.header.index("Ties p=0.5")] == "15.0 ± 7.1"
+
+
 def test_table2_pairs_full_minus_boundary_by_seed() -> None:
     raws = [
         make_result(seed=1, precision="full_int8", rep="cleanrep", ece=0.10),

@@ -24,6 +24,7 @@ def make_result(
     ece: float = 0.1,
     nll: float = 0.5,
     nll_clipped: int = 0,
+    n_ties: int = 0,
     brier: float = 0.15,
     aurc: float = 0.1,
 ) -> dict[str, Any]:
@@ -46,6 +47,7 @@ def make_result(
             "ece": dict.fromkeys(ECE_KEYS, ece),
             "nll": nll,
             "nll_clipped": nll_clipped,
+            "n_ties": n_ties,
             "brier": brier,
             "aurc": aurc,
             "excess_aurc": aurc / 2,

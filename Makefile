@@ -7,7 +7,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eo pipefail -c
 ENV := source scripts/env.sh &&
 
-.PHONY: setup manifest audit-subgroups determinism p0 ci metrics
+.PHONY: setup manifest audit-subgroups determinism p0 ci metrics check-numbers
 
 ## Install the locked environment.
 setup:
@@ -41,7 +41,12 @@ ci:
 	$(ENV) python -m pytest -q --cov=src
 	$(ENV) python -m pytest -q tests/test_metrics_*.py \
 		--cov=src/metrics --cov-branch --cov-report=term-missing --cov-fail-under=100
+	$(ENV) python scripts/check_unsourced_numbers.py
 	$(ENV) python scripts/verify_determinism.py
+
+## §12.7: no hand-typed metric in paper/ (no TF — safe during the dataset fetch).
+check-numbers:
+	$(ENV) python scripts/check_unsourced_numbers.py
 
 ## §13.4 floor on src/metrics alone (numpy only — safe to run during the dataset fetch).
 metrics:
