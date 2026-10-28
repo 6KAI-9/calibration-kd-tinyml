@@ -163,10 +163,11 @@ as they are discovered.
 - [ ] 3.1 `src/losses/edl.py` — from a tested reference implementation, not from the paper
 - [ ] 3.2 §9.4 loss wired; `target: expected_probability` enforced, feature-level path absent
 - [ ] 3.3 Per-epoch logging of S̄ on correct and S̄ on incorrect predictions
-- [ ] 3.4 `src/metrics/ece.py` — equal-width 10/15/20 + adaptive 15
-- [ ] 3.5 `src/metrics/proper_scores.py` — NLL, Brier
-- [ ] 3.6 `src/metrics/risk_coverage.py` — curve + AURC
+- [x] 3.4 `src/metrics/ece.py` — equal-width 10/15/20 + adaptive 15 — resequenced, green
+- [x] 3.5 `src/metrics/proper_scores.py` — NLL, Brier — resequenced, green
+- [x] 3.6 `src/metrics/risk_coverage.py` — curve + AURC — resequenced, green
 - [ ] 3.7 `src/metrics/baselines.py` — temperature scaling, MC Dropout N=30
+      *Partial:* temperature scaling done (numpy bisection); MC Dropout stays at P3.
 - [ ] 3.8 Property tests per ROADMAP §13.2
 - [ ] 3.9 `src/metrics/` coverage at 100%
 - [ ] 3.10 **Trained** range diagnostic: ΔECE between `full_int8` and `boundary_int8`

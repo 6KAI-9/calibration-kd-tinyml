@@ -7,7 +7,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eo pipefail -c
 ENV := source scripts/env.sh &&
 
-.PHONY: setup manifest audit-subgroups determinism p0 ci
+.PHONY: setup manifest audit-subgroups determinism p0 ci metrics
 
 ## Install the locked environment.
 setup:
@@ -39,4 +39,11 @@ ci:
 	$(ENV) ruff format --check src scripts tests
 	$(ENV) mypy --strict src/metrics src/losses
 	$(ENV) python -m pytest -q --cov=src
+	$(ENV) python -m pytest -q tests/test_metrics_*.py \
+		--cov=src/metrics --cov-branch --cov-report=term-missing --cov-fail-under=100
 	$(ENV) python scripts/verify_determinism.py
+
+## §13.4 floor on src/metrics alone (numpy only — safe to run during the dataset fetch).
+metrics:
+	$(ENV) python -m pytest -q tests/test_metrics_*.py \
+		--cov=src/metrics --cov-branch --cov-report=term-missing --cov-fail-under=100
