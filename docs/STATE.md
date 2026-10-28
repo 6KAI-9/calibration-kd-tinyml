@@ -196,6 +196,8 @@ as they are discovered.
 - [ ] 5.1 Unseal once; commit tagged `shift-unsealed`
 - [ ] 5.2 `src/evaluate.py` across all FP32 and INT8 artifacts
 - [ ] 5.3 `scripts/collect_results.py` → Tables 1, 2, 3, zero hand-typed metrics
+      *Resequenced:* collector + results schema (`src/results.py`) green against synthetic
+      results JSON; rerun on real results at P5.
 - [ ] 5.4 Per-axis deltas only; N printed in every header
 - [ ] 5.5 Restricted metrics applied to Age: Older and Age: Young
 - [ ] 5.6 Gate 4 run, exit 0, tagged `phase-5-green`

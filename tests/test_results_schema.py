@@ -1,0 +1,90 @@
+"""The results schema (§8.1 + §12 table columns), defined once in src/results.py."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from src.results import load_result, parse_result, result_to_dict
+from tests.results_factory import make_result
+
+
+def test_round_trip() -> None:
+    raw = make_result(
+        cell="c4", seed=3, precision="full_int8", rep="cleanrep", nll_clipped=7
+    )
+    result = parse_result(raw)
+    assert result.provenance.cell == "c4"
+    assert result.metrics.nll_clipped == 7
+    assert result_to_dict(result) == raw
+
+
+def test_load_from_file(tmp_path: Path) -> None:
+    path = tmp_path / "r.json"
+    path.write_text(json.dumps(make_result()), encoding="utf-8")
+    assert load_result(path).eval.split == "wv_test"
+
+
+def test_clip_count_is_part_of_every_result() -> None:
+    raw = make_result()
+    del raw["metrics"]["nll_clipped"]
+    with pytest.raises(ValueError, match="nll_clipped"):
+        parse_result(raw)
+
+
+def _mutated(path: list[str], value: Any) -> dict[str, Any]:
+    raw = copy.deepcopy(make_result())
+    target = raw
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    return raw
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "match"),
+    [
+        (["provenance", "git_commit"], "", "git_commit"),
+        (["provenance", "git_commit"], "abc123", "git_commit"),
+        (["provenance", "manifest_sha256"], "x" * 64, "manifest_sha256"),
+        (["provenance", "cell"], "c5", "cell"),
+        (["provenance", "precision"], "int4", "precision"),
+        (["provenance", "rep"], "cleanrep", "rep"),
+        (["provenance", "seed"], "1", "seed"),
+        (["eval", "split"], "wake_vision_test", "split"),
+        (["eval", "split"], "wv_train_quality", "split"),
+        (["eval", "baseline"], "ensembles", "baseline"),
+        (["eval", "n"], 0, "n"),
+        (["metrics", "accuracy"], 1.5, "accuracy"),
+        (["metrics", "nll"], -0.1, "nll"),
+        (["metrics", "nll_clipped"], 1001, "nll_clipped"),
+        (["metrics", "ece"], {"top_label_ew15": 0.1}, "ece"),
+        (["metrics", "brier"], float("nan"), "brier"),
+    ],
+)
+def test_invalid_results_are_rejected(path: list[str], value: Any, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        parse_result(_mutated(path, value))
+
+
+def test_int8_requires_a_rep_dataset() -> None:
+    with pytest.raises(ValueError, match="rep"):
+        parse_result(make_result(precision="boundary_int8", rep=None))
+
+
+@pytest.mark.parametrize(
+    "split",
+    [
+        "wv_validation",
+        "wv_test",
+        "wv_test_distance_far",
+        "wv_test_age_older",
+        "vww_test",
+    ],
+)
+def test_known_eval_splits_accepted(split: str) -> None:
+    assert parse_result(make_result(split=split)).eval.split == split
