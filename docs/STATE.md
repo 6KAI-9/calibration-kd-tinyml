@@ -7,10 +7,13 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** In progress — 6 of 14 tasks done.
+**P0 — Scaffolding, split lock, op support.** In progress — 6 of 16 tasks done.
 
-**Next action:** 0.7 — `scripts/build_manifest.py`. Needs a decision on how Wake Vision is
-acquired (see the open question in the session log); 0.9, 0.12, 0.13 need no data and can go first.
+**Next action:** start the Hugging Face fetch (§6.0), then 0.7 — `scripts/build_manifest.py`
+against the parquet-shard layout, **not** a TFDS layout. Acquisition is decided: `validation`
+and `test` first (~2.5 GiB, ~45 min), with the 30 `train_quality` shards downloading in the
+background. Nothing in P0 reads `train_quality`, so the big download is never the critical
+path. 0.9, 0.12 and 0.13 need no data at all and can run while the first fetch completes.
 
 **Blocked on:** nothing for 0.6–0.13. Gate 0 (`make p0`) needs `make` in WSL:
 `wsl -d Ubuntu -- sudo apt-get install -y make` (needs the user's sudo password).
@@ -19,15 +22,16 @@ acquired (see the open question in the session log); 0.9, 0.12, 0.13 need no dat
 selects the venv on ext4 and carries the TF 2.21 cuSOLVER workaround (DECISIONS.md).
 From Windows, call `wsl` from PowerShell; Git Bash rewrites `/mnt/c/...` paths.
 
-**Open decision carried forward:** §5.2 subsample of `train_quality`. Must be resolved before
-P2. Agent must not decide this alone (§17).
+**Open decision carried forward:** §5.2 is now two decisions. The **download** half is
+DECIDED — full `train_quality`, no subsample. The **training** half is deferred to P2 and
+stays `subsample: null` in config until then; the agent must not decide that one alone (§17).
 
 ---
 
 ## Sequence position
 
 ```
-P0  ████░░░░░░  6/14 tasks
+P0  ███░░░░░░░  6/16 tasks
 P1  ░░░░░░░░░░  blocked by P0
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
@@ -78,7 +82,10 @@ as they are discovered.
 - [x] 0.4 `scripts/verify_determinism.py` written, fails, then passes — `6d59ba9`
 - [x] 0.5 Environment recorded in §0 above
 - [x] 0.6 `configs/experiment_schema.yaml` — full schema per ROADMAP §8.2, every key present
-- [ ] 0.7 `scripts/build_manifest.py` → `manifests/splits_v1.json`
+- [ ] 0.6b Fetch `validation` + `test` parquet shards from Hugging Face (§6.0)
+- [ ] 0.6c Start the 30 `train_quality` shards in the background — do not wait on them
+- [ ] 0.7 `scripts/build_manifest.py` → `manifests/splits_v1.json`, parquet-shard layout,
+      with shard list + checksums in the provenance block
 - [ ] 0.8 SHA-256 computed and hardcoded into the schema
 - [ ] 0.9 `src/data/sealing.py` + `test_sealing_raises`
 - [ ] 0.10 `scripts/audit_subgroups.py` → counts reproduce ROADMAP §21 exactly
@@ -96,6 +103,9 @@ as they are discovered.
 - [ ] 1.1 `src/data/loader.py` — manifest-only, no globbing
 - [ ] 1.2 `src/data/augment.py` — flip + random resized crop, nothing else
 - [ ] 1.3 `scripts/dump_batch.py` → `artifacts/batch_s42.npz`, `test_pixel_range`
+- [ ] 1.3b **End-to-end determinism against the real loader** — byte-identical augmented
+      batches at a fixed seed, not just weights (§13.2). P0's check covers GPU kernels only;
+      `tf.data` shuffle, interleave and the §6.2 crop/flip are unverified until this passes.
 - [ ] 1.4 `src/models/student.py` — MobileNetV1 ×0.25, 96×96
 - [ ] 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters
 - [ ] 1.6 FP32 baseline trained to convergence on `train_quality`

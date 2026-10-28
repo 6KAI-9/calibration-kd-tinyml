@@ -1,6 +1,6 @@
 # DECISIONS
 
-Every change to a locked value in ROADMAP.md §2 gets an entry here: what changed, why,
+Every change to a locked value in ROADMAP.md §5 gets an entry here: what changed, why,
 and which results it invalidates. Append only.
 
 ---
@@ -35,7 +35,7 @@ Invalidates: nothing (pre-code).
 
 ## 2026-10-28 — Reference values verified against primary sources
 
-See ROADMAP.md §10. Split counts, subgroup counts (Table 5) and the MLPerf Tiny
+See ROADMAP.md §21. Split counts, subgroup counts (Table 5) and the MLPerf Tiny
 VWW row (Table 1) all reproduce from source.
 
 Rejected as unverifiable: a "83.5-85.4%" MobileNetV1 x0.25 band; a 293.8 KB model
@@ -46,13 +46,22 @@ Invalidates: nothing (pre-code).
 
 ---
 
-## OPEN — subsampling `train_quality`
+## 2026-10-28 — RESOLVED: §5.2 splits into two decisions (supersedes the OPEN entry)
 
-1.25M images at 224x224 through ResNet-50 is a one-time teacher-logit caching cost,
-but not a small one on 8 GB. A deterministic stratified subsample makes the budget
-comfortable and breaks comparability with the published anchor.
+The original entry treated "subsample `train_quality`" as one decision. It is two, with
+different reversibility, and conflating them was a mistake in the roadmap.
 
-DECIDE BEFORE LOOP 2. Record size and seed here. Agent must not choose this alone.
+**Download decision — irreversible at current bandwidth. DECIDED: no subsample.**
+Pull all 30 `train_quality` parquet shards. Redownloading because the subsample was too
+aggressive costs another overnight run at ~0.9 MB/s; keeping the full set on local disk
+costs ~42 GiB of a 955 GiB ext4 volume. Disk is cheap here, bandwidth is not.
+
+**Training decision — freely reversible from a complete local copy. DEFERRED to P2.**
+`subsample: null` stays in the config. If teacher-logit caching proves too slow on the
+RTX 4060, subsample in the loader at P2 and record size and seed here then. The
+comparability argument against the published anchor stays available either way.
+
+Decided by the user, 2026-10-28. Invalidates: nothing (pre-code).
 
 ---
 
@@ -102,5 +111,86 @@ is intact and its own dependencies resolve.
 Fix: `scripts/env.sh` prepends `nvidia/cusolver/lib` to `LD_LIBRARY_PATH`; every `make`
 target sources it. Not a venv-local patch, so it reproduces from `uv.lock`. Revisit on any TF
 upgrade — delete the block if `GPU:0` appears without it.
+
+Invalidates: nothing (pre-code).
+
+---
+
+## 2026-10-28 — Dataset acquisition moves from TFDS to Hugging Face parquet shards
+
+TFDS lists `wake_vision` at **239.25 GiB** dataset size, which covers all four splits
+including the banned 5.76M-image `train_large`. This project needs ~19% of that:
+`train_quality` (~42 GiB) plus `validation` and `test` (~2.5 GiB). Measured WSL throughput
+is ~0.9 MB/s, so the full archive is ~3.1 days of continuous download against ~14 hours for
+what is actually used.
+
+`Harvard-Edge/Wake-Vision` on Hugging Face exposes the splits as independently addressable
+parquet shards (`data/train_quality_part_0-000NN-of-00030.parquet`), so `train_quality` can
+be fetched without `train_large`. Shard-level granularity also means a dropped connection
+costs one shard rather than a restart — material at this bandwidth.
+
+§5's locked dataset is unchanged. Only the acquisition path changes, and with it the layout
+`build_manifest.py` reads. Record the exact shard list and checksums in
+`manifests/splits_v1.json` provenance so the manifest hash remains verifiable.
+
+Source: TFDS wake_vision catalog; Harvard-Edge/Wake-Vision on Hugging Face.
+Invalidates: nothing (pre-code). Blocks: task 0.7, which must not assume a TFDS layout.
+
+---
+
+## 2026-10-28 — P0 reordered so the download is not on the critical path
+
+Nothing remaining in P0 needs `train_quality`. The subgroup audit, split-arithmetic test,
+sealing guard, manifest builder and untrained converter test all run against `validation`
+and `test` — ~2.5 GiB, roughly 45 minutes at measured throughput.
+
+Order: fetch `validation` + `test` first, complete tasks 0.7–0.14 and tag `phase-0-green`,
+with the 30 `train_quality` shards downloading in the background throughout. The
+alternative idles the build for ~14 hours on data P0 never reads.
+
+Invalidates: nothing (pre-code).
+
+---
+
+## 2026-10-28 — Determinism verification is incomplete until P1
+
+`scripts/verify_determinism.py` (task 0.4, green) trains a MobileNet-style block twice at
+one seed and compares weights byte for byte. That covers GPU kernel determinism, including
+depthwise conv, which was the real risk.
+
+It does not cover the input pipeline, because the input pipeline does not exist yet. The
+dominant nondeterminism source in this project is `tf.data` — shuffle buffers, parallel
+interleave, and the §6.2 random crop and flip. A seeded model with an unseeded input
+pipeline gives a passing test and an irreproducible project.
+
+Gate 0 stands as written. §13.2 already requires byte-identical augmented batches under a
+fixed seed; P1 now carries the task that verifies it end to end.
+
+Invalidates: nothing. Scope: adds P1 task 1.3b.
+
+---
+
+## 2026-10-28 — ruff runs with its defaults: 88-character lines
+
+No `[tool.ruff]` section exists and ROADMAP.md does not set a line length, so `ruff format`
+uses its default of 88. Recorded so that it reads as a choice, not an accident; changing it
+is a one-line `pyproject.toml` edit plus a repo-wide `ruff format`.
+
+Invalidates: nothing.
+
+---
+
+## 2026-10-28 — §5.2 split into two decisions (user)
+
+Resolves the download half of the OPEN subsampling entry above; the training half stays open.
+
+1. **Download decision — full `train_quality`, no subsample.** Decided by the user.
+   Caveat recorded the same day: the Hugging Face mirror chosen for acquisition holds
+   1,196,221 `train_quality` examples, not the 1,248,230 in §21 — `part_21` of its 24 parts
+   is absent (HTTP 404). Until that is resolved there is no source for "full"; see the
+   pending acquisition ADR.
+2. **Training decision — deferred to P2.** `configs/experiment_schema.yaml` keeps
+   `data.subsample: null`. Size and seed, if any, are recorded here before P2 starts, and the
+   agent still does not choose them alone (§17).
 
 Invalidates: nothing (pre-code).
