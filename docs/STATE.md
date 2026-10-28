@@ -66,7 +66,7 @@ as they are discovered.
 
 | Named in §22 | Installed? | Substitution used |
 | --- | --- | --- |
-| TDD | yes (`superpowers:test-driven-development`) | — |
+| TDD | no skill named exactly "TDD" | `superpowers:test-driven-development` (loaded from 0.4 on) |
 | `engineering:debug` | yes | — |
 | `engineering:code-review` | yes | — |
 | `engineering:testing-strategy` | yes | — |
