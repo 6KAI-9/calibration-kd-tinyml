@@ -1,0 +1,185 @@
+# STATE — the ledger
+
+The handoff contract between sessions. If this file does not fully describe where the build
+is, it is wrong and fixing it is the next task. Append progress; never rewrite history.
+
+---
+
+## Current phase
+
+**P0 — Scaffolding, split lock, op support.** Not started.
+
+**Next action:** ROADMAP.md §0.3 — create the `uv` environment and confirm TF sees the GPU.
+
+**Blocked on:** nothing.
+
+**Open decision carried forward:** §5.2 subsample of `train_quality`. Must be resolved before
+P2. Agent must not decide this alone (§17).
+
+---
+
+## Sequence position
+
+```
+P0  ░░░░░░░░░░  not started
+P1  ░░░░░░░░░░  blocked by P0
+P2  ░░░░░░░░░░  blocked by P1
+P3  ░░░░░░░░░░  blocked by P2
+P4  ░░░░░░░░░░  blocked by P3
+P5  ░░░░░░░░░░  blocked by P4
+P6  ░░░░░░░░░░  blocked by P5
+```
+
+Positions, not dates. A gap in activity pauses the sequence (§3).
+
+---
+
+## §0 Environment — fill during bootstrap
+
+| Item | Value |
+| --- | --- |
+| TF version | _not recorded_ |
+| CUDA / cuDNN | _not recorded_ |
+| GPU / VRAM | _not recorded_ |
+| OS | Windows (device `kaustav-c`) |
+| Python | 3.12 target |
+| Determinism check | _not run_ |
+
+A calibration result that cannot be tied to a stack is not a result.
+
+---
+
+## §0.1 Skills — installed vs named
+
+ROADMAP.md §22 names skills that may not exist in this environment. Record substitutions here
+as they are discovered.
+
+| Named in §22 | Installed? | Substitution used |
+| --- | --- | --- |
+| TDD | _unchecked_ | — |
+| `engineering:debug` | _unchecked_ | — |
+| `engineering:code-review` | _unchecked_ | — |
+| `engineering:testing-strategy` | _unchecked_ | — |
+| `data:data-visualization` | _unchecked_ | — |
+
+---
+
+## Task checkboxes — P0
+
+- [ ] 0.1 `git init`, first commit
+- [ ] 0.2 `CLAUDE.md` present and current
+- [ ] 0.3 `uv` env, TF installed, GPU visible
+- [ ] 0.4 `scripts/verify_determinism.py` written, fails, then passes
+- [ ] 0.5 Environment recorded in §0 above
+- [ ] 0.6 `configs/experiment_schema.yaml` — full schema per ROADMAP §8.2, every key present
+- [ ] 0.7 `scripts/build_manifest.py` → `manifests/splits_v1.json`
+- [ ] 0.8 SHA-256 computed and hardcoded into the schema
+- [ ] 0.9 `src/data/sealing.py` + `test_sealing_raises`
+- [ ] 0.10 `scripts/audit_subgroups.py` → counts reproduce ROADMAP §21 exactly
+- [ ] 0.11 `test_split_arithmetic` — lighting slices sum to 18,582
+- [ ] 0.12 `src/models/evidential_head.py` — ReLU evidence, both export variants
+- [ ] 0.13 `scripts/test_tflite_ops.py` on an **untrained** model, both variants
+- [ ] 0.14 Gate 0 run, exit 0, tagged `phase-0-green`
+
+**Gate 0 command:** `make p0`
+
+---
+
+## Task checkboxes — P1
+
+- [ ] 1.1 `src/data/loader.py` — manifest-only, no globbing
+- [ ] 1.2 `src/data/augment.py` — flip + random resized crop, nothing else
+- [ ] 1.3 `scripts/dump_batch.py` → `artifacts/batch_s42.npz`, `test_pixel_range`
+- [ ] 1.4 `src/models/student.py` — MobileNetV1 ×0.25, 96×96
+- [ ] 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters
+- [ ] 1.6 FP32 baseline trained to convergence on `train_quality`
+- [ ] 1.7 `src/quant/export.py` + `rep_dataset.py` — clean rep, 300 samples
+- [ ] 1.8 INT8 PTQ, size and arena measured, `test_model_size`
+- [ ] 1.9 Evaluated on **VWW test** (gated) and **Wake Vision test** (recorded)
+- [ ] 1.10 Gate 1 run, exit 0, tagged `phase-1-green`
+
+**Gate 1 command:** `make p1-gate`
+**Gate 1 is the gate everything rests on. Nothing novel starts until it passes.**
+
+---
+
+## Task checkboxes — P2
+
+- [ ] 2.1 §5.2 subsample decision recorded in `DECISIONS.md` ← **blocks everything in P2**
+- [ ] 2.2 `src/models/teachers.py` — ResNet-50, gradient accumulation to effective batch ≥128
+- [ ] 2.3 Teacher A trained (standard CE)
+- [ ] 2.4 `src/losses/focal.py`, `label_smoothing.py`
+- [ ] 2.5 Teacher B trained; **checkpoint selected on validation adaptive-ECE**, accuracy
+      within 1.0% of Teacher A
+- [ ] 2.6 Logit cache built; `test_logit_cache` (100-sample spot check vs live forward pass)
+- [ ] 2.7 `src/losses/kd.py` — softmax KD
+- [ ] 2.8 τ ∈ {2,4} × λ_kd ∈ {0.5,0.7} swept on clean validation, C1 and C3 only
+- [ ] 2.9 Gate 2 run, exit 0, tagged `phase-2-green`
+
+**Gate 2 command:** `make p2-gate`
+
+---
+
+## Task checkboxes — P3
+
+- [ ] 3.1 `src/losses/edl.py` — from a tested reference implementation, not from the paper
+- [ ] 3.2 §9.4 loss wired; `target: expected_probability` enforced, feature-level path absent
+- [ ] 3.3 Per-epoch logging of S̄ on correct and S̄ on incorrect predictions
+- [ ] 3.4 `src/metrics/ece.py` — equal-width 10/15/20 + adaptive 15
+- [ ] 3.5 `src/metrics/proper_scores.py` — NLL, Brier
+- [ ] 3.6 `src/metrics/risk_coverage.py` — curve + AURC
+- [ ] 3.7 `src/metrics/baselines.py` — temperature scaling, MC Dropout N=30
+- [ ] 3.8 Property tests per ROADMAP §13.2
+- [ ] 3.9 `src/metrics/` coverage at 100%
+- [ ] 3.10 **Trained** range diagnostic: ΔECE between `full_int8` and `boundary_int8`
+- [ ] 3.11 Gate 3 run, exit 0, tagged `phase-3-green`
+
+**Gate 3 command:** `make p3-gate`
+
+---
+
+## Task checkboxes — P4
+
+- [ ] 4.1 `src/sweep.py` — 4 cells × 3–5 seeds, config-driven
+- [ ] 4.2 Three TFLite exports per checkpoint (`full_int8_cleanrep`,
+      `boundary_int8_cleanrep`, `boundary_int8_shiftrep`)
+- [ ] 4.3 `shiftrep` indices recorded and excluded from clean-val metrics; `test_rep_disjoint`
+- [ ] 4.4 All runs land in `results/*.json` with commit SHAs
+- [ ] 4.5 **Paper Sections 1–3 drafted while the sweep runs**
+- [ ] 4.6 Gate run, exit 0, tagged `phase-4-green`
+
+**Sealed splits remain closed through P4.**
+
+---
+
+## Task checkboxes — P5
+
+- [ ] 5.1 Unseal once; commit tagged `shift-unsealed`
+- [ ] 5.2 `src/evaluate.py` across all FP32 and INT8 artifacts
+- [ ] 5.3 `scripts/collect_results.py` → Tables 1, 2, 3, zero hand-typed metrics
+- [ ] 5.4 Per-axis deltas only; N printed in every header
+- [ ] 5.5 Restricted metrics applied to Age: Older and Age: Young
+- [ ] 5.6 Gate 4 run, exit 0, tagged `phase-5-green`
+
+---
+
+## Task checkboxes — P6
+
+- [ ] 6.1 Reliability diagrams and risk–coverage curves, ±1 std bands
+- [ ] 6.2 Discussion and limitations, including the §9.5 framing sentence
+- [ ] 6.3 Definition of done (§23) walked end to end
+
+---
+
+## Last fully green commit
+
+_none yet_
+
+---
+
+## Latest gate evidence
+
+_none yet_
+
+Every entry here is a gate command, its exit code, and the commit SHA it ran against.
+Nothing else counts as evidence.

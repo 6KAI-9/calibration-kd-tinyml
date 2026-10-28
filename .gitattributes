@@ -1,0 +1,5 @@
+# LF everywhere; the manifest is hashed (ROADMAP §6.3), so it must never be EOL-converted.
+* text=auto eol=lf
+manifests/*.json -text
+*.tflite binary
+*.keras binary
