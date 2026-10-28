@@ -69,9 +69,7 @@ def test_sealing_raises_through_intermediate_module(tmp_path: Path, entry: str) 
 
 
 def test_train_path_may_read_unsealed_splits(tmp_path: Path) -> None:
-    result = _run_script(
-        tmp_path, "train.py", "wv_validation", via_helper=True
-    )
+    result = _run_script(tmp_path, "train.py", "wv_validation", via_helper=True)
     assert result.returncode == 0, result.stderr
 
 
