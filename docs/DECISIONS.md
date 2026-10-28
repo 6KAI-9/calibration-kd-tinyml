@@ -53,3 +53,54 @@ but not a small one on 8 GB. A deterministic stratified subsample makes the budg
 comfortable and breaks comparability with the published anchor.
 
 DECIDE BEFORE LOOP 2. Record size and seed here. Agent must not choose this alone.
+
+---
+
+## 2026-10-28 — Environment runs in WSL2 Ubuntu, not native Windows
+
+TensorFlow has shipped no native-Windows GPU build since 2.10. A native env would train on
+CPU, making teachers and the seed sweep impractical on the §3 hardware (single 8 GB GPU).
+Chosen by the user over native TF 2.10 (forces Python ≤3.10, old converter) and native CPU.
+
+- Python 3.12 is uv-managed inside WSL (`.python-version`), not the distro's interpreter.
+- The venv lives on WSL ext4 at `$HOME/.venvs/calibration-kd-tinyml`
+  (`UV_PROJECT_ENVIRONMENT`), not in the repo on `/mnt/c` — cross-filesystem I/O is slow.
+- The repo stays on `C:\` (seen as `/mnt/c/...` from WSL). `.gitattributes` forces LF and
+  stores `manifests/*.json` byte-exact so the §6.3 hash survives a Windows checkout.
+
+Invalidates: nothing (pre-code).
+
+---
+
+## 2026-10-28 — Dependencies added at bootstrap (ROADMAP §0.3)
+
+One line each, per §1.1.
+
+- `tensorflow[and-cuda]` — the locked framework (§5); the `and-cuda` extra ships pip CUDA/cuDNN
+  so the GPU stack is pinned in `uv.lock` rather than in the OS.
+- `keras` — model definition API (§7), listed separately by §0.3.
+- `numpy` — array interchange with TF and the determinism byte comparison.
+- `polars` — manifest and results tables (§7; Pandas only at boundaries).
+- `pyyaml` — config schema loading (§8.2).
+- `hypothesis` — property tests carrying the §13.2 invariants.
+- `pytest` — test runner for every gate command.
+- dev: `ruff` — lint + format gate (§13.5). `mypy` — strict typing on `src/metrics`,
+  `src/losses`. `pytest-cov` — coverage floors (§13.4).
+
+Invalidates: nothing (pre-code).
+
+---
+
+## 2026-10-28 — Workaround: TF 2.21.0 wheel cannot find cuSOLVER (`scripts/env.sh`)
+
+With `tensorflow[and-cuda]==2.21.0`, `tf.config.list_physical_devices("GPU")` returned `[]`.
+Diagnosis: `libtensorflow_framework.so.2` (which dlopens the CUDA libraries) carries RUNPATH
+entries for every `nvidia/*/lib` except `cusolver`; `libcusolver.so.11` fails to load
+("No such file or directory") and TF skips GPU registration without raising. The file itself
+is intact and its own dependencies resolve.
+
+Fix: `scripts/env.sh` prepends `nvidia/cusolver/lib` to `LD_LIBRARY_PATH`; every `make`
+target sources it. Not a venv-local patch, so it reproduces from `uv.lock`. Revisit on any TF
+upgrade — delete the block if `GPU:0` appears without it.
+
+Invalidates: nothing (pre-code).
