@@ -7,10 +7,10 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** In progress — 5 of 14 tasks done.
+**P0 — Scaffolding, split lock, op support.** In progress — 6 of 14 tasks done.
 
-**Next action:** 0.6 — `configs/experiment_schema.yaml`. Acceptance test `tests/test_schema.py`
-is written and not yet run.
+**Next action:** 0.7 — `scripts/build_manifest.py`. Needs a decision on how Wake Vision is
+acquired (see the open question in the session log); 0.9, 0.12, 0.13 need no data and can go first.
 
 **Blocked on:** nothing for 0.6–0.13. Gate 0 (`make p0`) needs `make` in WSL:
 `wsl -d Ubuntu -- sudo apt-get install -y make` (needs the user's sudo password).
@@ -27,7 +27,7 @@ P2. Agent must not decide this alone (§17).
 ## Sequence position
 
 ```
-P0  ███░░░░░░░  5/14 tasks
+P0  ████░░░░░░  6/14 tasks
 P1  ░░░░░░░░░░  blocked by P0
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
@@ -77,7 +77,7 @@ as they are discovered.
 - [x] 0.3 `uv` env, TF installed, GPU visible — `fb3abbf`
 - [x] 0.4 `scripts/verify_determinism.py` written, fails, then passes — `6d59ba9`
 - [x] 0.5 Environment recorded in §0 above
-- [ ] 0.6 `configs/experiment_schema.yaml` — full schema per ROADMAP §8.2, every key present
+- [x] 0.6 `configs/experiment_schema.yaml` — full schema per ROADMAP §8.2, every key present
 - [ ] 0.7 `scripts/build_manifest.py` → `manifests/splits_v1.json`
 - [ ] 0.8 SHA-256 computed and hardcoded into the schema
 - [ ] 0.9 `src/data/sealing.py` + `test_sealing_raises`

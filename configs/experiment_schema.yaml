@@ -1,0 +1,39 @@
+# Experiment config schema — ROADMAP.md §8.2. Every key exists from P0; retrofitting this
+# schema at P3 is how reproducibility dies. Values here are the defaults a run starts from.
+run:
+  cell: c4
+  seed: 1
+  manifest_sha256: "<locked in P0>"   # set by task 0.8 from manifests/splits_v1.json
+data:
+  train_split: wake_vision_train_quality
+  val_split: wake_vision_validation
+  anchor_eval: vww_test
+  primary_eval: wake_vision_test
+  subsample: null                 # or {size: N, seed: K} — §5.2, a human decision
+  sealed_splits: [wv_test, wv_test_lighting, wv_test_distance,
+                  wv_test_depiction, wv_test_gender, wv_test_age]
+  student_res: 96
+  teacher_res: 224
+  normalization: "[-1,1]"
+model:
+  student: mobilenet_v1_025
+  head: evidential                # softmax | evidential
+  evidence_activation: relu
+teacher:
+  checkpoint: artifacts/teacher_b.keras
+  objective: focal                # ce | focal | label_smoothing
+  focal_gamma: 2.0
+  label_smoothing: 0.05
+kd:
+  enabled: true
+  target: expected_probability     # §9.4 — feature_level is BANNED
+  temperature: 4.0
+  lambda_kd: 0.5
+edl:
+  beta_max: 0.2
+  kl_warmup_epochs: 5
+  kl_ramp_epochs: 15
+quant:
+  variants: [full_int8, boundary_int8]
+  rep_dataset: clean               # clean | shift_mixed
+  rep_samples: 300
