@@ -13,6 +13,9 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 TFDS layout, once `validation` + `test` finish downloading (0.6b). The data-free tasks 0.9,
 0.12, 0.13 are done. `train_quality` parts 0–1 start automatically after 0.6b verifies clean.
 
+**Fetch:** `bash scripts/fetch_shards.sh` from the repo root in WSL (resumable, SHA-verified,
+re-run safe; never two copies at once). Rate log: `bash scripts/log_fetch_rate.sh`.
+
 **Data on disk (WSL):** `~/data/wake_vision_hf/data/*.parquet`, SHA-256-verified per shard
 against the Hugging Face LFS ids. Frame and link cap: DECISIONS.md "CORRECTION" entry.
 
