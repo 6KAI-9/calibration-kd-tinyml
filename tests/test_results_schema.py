@@ -41,6 +41,51 @@ def test_tie_count_bounded_by_n() -> None:
         parse_result(make_result(n=10, n_ties=11))
 
 
+@pytest.mark.parametrize("precision", ["fp32", "boundary_int8"])
+def test_evidential_cells_require_evidence_diagnostics(precision: str) -> None:
+    rep = None if precision == "fp32" else "cleanrep"
+    raw = make_result(cell="c4", precision=precision, rep=rep, n_collapsed=17)
+    assert parse_result(raw).metrics.evidence is not None
+    raw["metrics"]["evidence"] = None
+    with pytest.raises(ValueError, match="evidence"):
+        parse_result(raw)
+
+
+@pytest.mark.parametrize(
+    ("cell", "precision", "rep"),
+    [
+        ("c1", "fp32", None),
+        ("c3", "boundary_int8", "cleanrep"),
+        ("c4", "full_int8", "cleanrep"),
+    ],
+)
+def test_evidence_must_be_null_where_no_evidence_exists(
+    cell: str, precision: str, rep: str | None
+) -> None:
+    """Softmax cells have no evidence; full_int8 outputs p-hat only (tie rate is its proxy)."""
+    raw = make_result(cell=cell, precision=precision, rep=rep)
+    raw["metrics"]["evidence"] = make_result(cell="c4")["metrics"]["evidence"]
+    with pytest.raises(ValueError, match="evidence"):
+        parse_result(raw)
+
+
+def test_evidence_collapse_count_bounded_and_percentiles_ordered() -> None:
+    raw = make_result(cell="c2", n=10, n_collapsed=11)
+    with pytest.raises(ValueError, match="n_collapsed"):
+        parse_result(raw)
+    raw = make_result(cell="c2")
+    raw["metrics"]["evidence"]["strength_correct"] = {
+        "p10": 5.0,
+        "p50": 4.0,
+        "p90": 9.0,
+    }
+    with pytest.raises(ValueError, match="strength_correct"):
+        parse_result(raw)
+    raw = make_result(cell="c2")
+    raw["metrics"]["evidence"]["strength_incorrect"] = None  # empty group is allowed
+    assert parse_result(raw).metrics.evidence is not None
+
+
 def test_clip_count_is_part_of_every_result() -> None:
     raw = make_result()
     del raw["metrics"]["nll_clipped"]

@@ -89,6 +89,12 @@ def _n_label(results: Sequence[RunResult]) -> str:
     return "N = " + ", ".join(str(n) for n in sorted({r.eval.n for r in results}))
 
 
+def _collapsed(rs: Sequence[RunResult]) -> str:
+    """Collapse count where the artifact exposes evidence; '—' for softmax and full_int8."""
+    counts = [float(r.metrics.evidence.n_collapsed) for r in rs if r.metrics.evidence]
+    return _summary(counts, digits=1) if counts else "—"
+
+
 def table1(results: Sequence[RunResult]) -> Table:
     """Clean-test metrics per cell x precision x rep, mean ± std over seeds."""
     clean = [
@@ -106,6 +112,7 @@ def table1(results: Sequence[RunResult]) -> Table:
         *METRICS,
         "NLL clipped",
         "Ties p=0.5",
+        "Collapsed S≈2",
         "AURC",
         "Seeds",
     ]
@@ -119,6 +126,7 @@ def table1(results: Sequence[RunResult]) -> Table:
                 *(_summary([get(r) for r in rs]) for get in METRICS.values()),
                 _summary([float(r.metrics.nll_clipped) for r in rs], digits=1),
                 _summary([float(r.metrics.n_ties) for r in rs], digits=1),
+                _collapsed(rs),
                 _summary([r.metrics.aurc for r in rs]),
                 str(len(rs)),
             ]

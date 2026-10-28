@@ -22,3 +22,10 @@ confidence max(p, 1 − p) against correctness (headline) and p(person) against 
 **Quantized head variants.** Part of any NLL difference between the fully quantized head
 and the boundary variant is grid saturation, not a change in calibration; Table 2 reports it
 as that mechanism, with clip counts beside the NLL.
+
+**Evidence collapse.** For evidential artifacts that expose evidence (float and boundary
+variant) we report the number of samples with zero total evidence (S at its minimum of K)
+and the P10/P50/P90 of S separately over correct and incorrect predictions; a mean S alone
+would hide a bimodal model whose median sample has collapsed. The fully quantized head
+outputs only the expected probability, so its sole collapse signal is the exact-tie count,
+an upper bound that also counts unequal evidence rounded onto the tie.

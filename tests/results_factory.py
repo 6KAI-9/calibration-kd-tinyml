@@ -25,6 +25,7 @@ def make_result(
     nll: float = 0.5,
     nll_clipped: int = 0,
     n_ties: int = 0,
+    n_collapsed: int = 0,
     brier: float = 0.15,
     aurc: float = 0.1,
 ) -> dict[str, Any]:
@@ -48,6 +49,15 @@ def make_result(
             "nll": nll,
             "nll_clipped": nll_clipped,
             "n_ties": n_ties,
+            "evidence": (
+                {
+                    "n_collapsed": n_collapsed,
+                    "strength_correct": {"p10": 2.0, "p50": 4.0, "p90": 9.0},
+                    "strength_incorrect": {"p10": 2.0, "p50": 2.5, "p90": 4.0},
+                }
+                if cell in ("c2", "c4") and precision in ("fp32", "boundary_int8")
+                else None
+            ),
             "brier": brier,
             "aurc": aurc,
             "excess_aurc": aurc / 2,

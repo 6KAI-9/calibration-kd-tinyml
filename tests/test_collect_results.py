@@ -56,6 +56,20 @@ def test_table1_reports_exact_tie_counts() -> None:
     assert table.rows[0][table.header.index("Ties p=0.5")] == "15.0 ± 7.1"
 
 
+def test_table1_reports_collapse_only_where_evidence_exists() -> None:
+    table = _cr().table1(
+        _results(
+            make_result(cell="c2", seed=1, n_collapsed=100),
+            make_result(cell="c2", seed=2, n_collapsed=300),
+            make_result(cell="c1", seed=1),
+        )
+    )
+    column = table.header.index("Collapsed S≈2")
+    by_cell = {row[0]: row[column] for row in table.rows}
+    assert by_cell["c2"] == "200.0 ± 141.4"
+    assert by_cell["c1"] == "—"
+
+
 def test_table2_pairs_full_minus_boundary_by_seed() -> None:
     raws = [
         make_result(seed=1, precision="full_int8", rep="cleanrep", ece=0.10),

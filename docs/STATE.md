@@ -34,6 +34,13 @@ blocks the rest of P0, work that needs neither data nor TensorFlow is pulled for
 loss, the trained INT8 diagnostic (3.10) and the rest — none of this makes P3 green. The
 §13.4 100% coverage floor on `src/metrics/` applies from now.
 
+**Gate 3 instrumentation ready (resequenced, numpy):** `src/metrics/evidence.py` — collapse
+count (Σe ≤ 1e-6) and S P10/P50/P90 by correctness, required in results for evidential
+FP32 / boundary_int8. P3's training loop (3.3) must call it per epoch on validation.
+
+**TF-during-download rule stands:** proposal conditions not met (WSL cap is 8 GB, not 6; the
+download runs inside Claude Code). `src/losses` waits on the user's call.
+
 **Open decision carried forward:** §5.2 is two decisions. The **download** frame is DECIDED —
 `validation` + `test` in full, `train_quality` parts 0–1 (104,020 examples). The **training**
 half is deferred to P2 and stays `subsample: null` (no subsampling within the frame); the

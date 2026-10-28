@@ -439,3 +439,37 @@ and DECISIONS.md are out of scope — they carry legitimate numbers, and a check
 them constantly gets disabled. Runs in `make ci`.
 
 Invalidates: nothing (no results exist).
+
+---
+
+## 2026-10-28 — Gate 3 evidence instrumentation; the per-artifact proxy asymmetry
+
+**Added (user).** `src/metrics/evidence.py` → `evidence_diagnostics(evidence, labels)`:
+- **Collapse count**: samples with total evidence Σe ≤ 1e-6, i.e. S ≈ K = 2. ReLU zero is
+  exact in FP32 and in dequantized `boundary_int8` (the zero point maps to exactly 0.0);
+  the tolerance also counts functionally-zero evidence. Compared as Σe, not S − 2: forming
+  S and subtracting 2 loses low bits (caught by the tolerance-boundary test).
+- **S percentiles P10/P50/P90**, separately for correct and incorrect predictions (linear
+  interpolation; an empty group is null). S̄ is a mean and hides bimodality — mostly
+  collapsed samples plus a few with huge evidence give a healthy S̄ and a broken model.
+  §14 task 3.3 logs S̄ per epoch; Gate 3 reads these percentiles alongside it.
+
+**Results schema.** `metrics.evidence` is **required** for evidential cells (C2, C4) at
+FP32 and `boundary_int8`, and **must be null** for softmax cells (C1, C3) and for every
+`full_int8` artifact. Table 1 gains a "Collapsed S≈2" column ("—" where null).
+
+**The asymmetry, recorded beside the clip-count one.** Which collapse/saturation signals an
+artifact can report depends on what its graph outputs:
+
+| Artifact | NLL clipping possible | Exact ties (p̂ = 0.5) | Direct collapse (S ≈ 2, S percentiles) |
+| --- | --- | --- | --- |
+| Softmax, FP32 / INT8 | yes (saturation) | rare (equal logits) | n/a — no evidence |
+| Evidential FP32 | no | ≈ zero-evidence events | **yes** |
+| Evidential `boundary_int8` | no | zero or equal grid evidence | **yes** (dequantized evidence) |
+| Evidential `full_int8` | **yes** (int8 grid hits 0/1) | upper bound, incl. rounding | **no** — outputs p̂ only |
+
+`full_int8` therefore keeps the tie rate as its **only** collapse proxy, and that proxy is
+the loosest one. A collapse comparison between head variants must say so; it cannot be read
+off as like-for-like.
+
+Invalidates: nothing (no results exist).

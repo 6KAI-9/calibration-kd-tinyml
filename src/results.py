@@ -28,6 +28,8 @@ ECE_KEYS = tuple(
     for scheme in ("ew10", "ew15", "ew20", "adaptive15")
 )
 UNIT_METRICS = ("accuracy", "f1", "brier", "aurc", "excess_aurc")
+EVIDENTIAL_CELLS = ("c2", "c4")  # §10: evidential student head
+EVIDENCE_PRECISIONS = ("fp32", "boundary_int8")  # full_int8 outputs p-hat, not evidence
 _SPLIT_RE = re.compile(r"^(wv_validation|wv_test|wv_test_[a-z]+_[a-z_]+|vww_test)$")
 _HEX40 = re.compile(r"^[0-9a-f]{40}$")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -57,6 +59,25 @@ class Evaluation:
 
 
 @dataclass(frozen=True)
+class StrengthPercentiles:
+    """P10 / P50 / P90 of Dirichlet strength S over correct or incorrect predictions."""
+
+    p10: float
+    p50: float
+    p90: float
+
+
+@dataclass(frozen=True)
+class EvidenceSummary:
+    """Gate 3 collapse instrumentation (``src.metrics.evidence``); evidential FP32 and
+    boundary_int8 only. A group with no samples is ``None``."""
+
+    n_collapsed: int
+    strength_correct: StrengthPercentiles | None
+    strength_incorrect: StrengthPercentiles | None
+
+
+@dataclass(frozen=True)
 class Metrics:
     """§12.1 metrics. ``ece`` holds every variant from ``src.metrics.ece.ece_report``."""
 
@@ -66,6 +87,7 @@ class Metrics:
     nll: float
     nll_clipped: int
     n_ties: int
+    evidence: EvidenceSummary | None
     brier: float
     aurc: float
     excess_aurc: float
@@ -138,7 +160,50 @@ def _parse_eval(raw: dict[str, Any]) -> Evaluation:
     return Evaluation(**e)
 
 
-def _parse_metrics(raw: dict[str, Any], n: int) -> Metrics:
+def _count(value: Any, field: str, n: int) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= n:
+        raise _fail(field, f"must be an integer in [0, n={n}]")
+    return value
+
+
+def _parse_percentiles(raw: Any, field: str) -> StrengthPercentiles | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) != {"p10", "p50", "p90"}:
+        raise _fail(field, "must hold exactly p10, p50, p90")
+    p = {
+        k: _finite(raw[k], f"{field}.{k}", 2.0, math.inf) for k in ("p10", "p50", "p90")
+    }
+    if not p["p10"] <= p["p50"] <= p["p90"]:
+        raise _fail(field, "percentiles must be ordered p10 <= p50 <= p90")
+    return StrengthPercentiles(**p)
+
+
+def _parse_evidence(raw: Any, provenance: Provenance, n: int) -> EvidenceSummary | None:
+    has_evidence = (
+        provenance.cell in EVIDENTIAL_CELLS
+        and provenance.precision in EVIDENCE_PRECISIONS
+    )
+    if not has_evidence:
+        if raw is not None:
+            raise _fail(
+                "evidence", "must be null: softmax cells and full_int8 have no evidence"
+            )
+        return None
+    if not isinstance(raw, dict):
+        raise _fail("evidence", "required for evidential FP32 / boundary_int8 results")
+    keys = ("n_collapsed", "strength_correct", "strength_incorrect")
+    e = {k: _require(raw, k, "evidence") for k in keys}
+    return EvidenceSummary(
+        n_collapsed=_count(e["n_collapsed"], "n_collapsed", n),
+        strength_correct=_parse_percentiles(e["strength_correct"], "strength_correct"),
+        strength_incorrect=_parse_percentiles(
+            e["strength_incorrect"], "strength_incorrect"
+        ),
+    )
+
+
+def _parse_metrics(raw: dict[str, Any], n: int, provenance: Provenance) -> Metrics:
     m = {k: _require(raw, k, "metrics") for k in Metrics.__dataclass_fields__}
     for key in UNIT_METRICS:
         m[key] = _finite(m[key], key, 0.0, 1.0)
@@ -147,9 +212,8 @@ def _parse_metrics(raw: dict[str, Any], n: int) -> Metrics:
         raise _fail("ece", f"must hold exactly {ECE_KEYS}")
     m["ece"] = {k: _finite(v, f"ece.{k}", 0.0, 1.0) for k, v in m["ece"].items()}
     for key in ("nll_clipped", "n_ties"):
-        count = m[key]
-        if not isinstance(count, int) or isinstance(count, bool) or not 0 <= count <= n:
-            raise _fail(key, f"must be an integer in [0, n={n}]")
+        m[key] = _count(m[key], key, n)
+    m["evidence"] = _parse_evidence(m["evidence"], provenance, n)
     for key in ("size_kb", "arena_kb"):
         if m[key] is not None:
             m[key] = _finite(m[key], key, 0.0, math.inf)
@@ -159,10 +223,13 @@ def _parse_metrics(raw: dict[str, Any], n: int) -> Metrics:
 def parse_result(raw: dict[str, Any]) -> RunResult:
     """Validate a decoded results JSON and return it as a ``RunResult``."""
     evaluation = _parse_eval(_require(raw, "eval", "result"))
+    provenance = _parse_provenance(_require(raw, "provenance", "result"))
     return RunResult(
-        provenance=_parse_provenance(_require(raw, "provenance", "result")),
+        provenance=provenance,
         eval=evaluation,
-        metrics=_parse_metrics(_require(raw, "metrics", "result"), evaluation.n),
+        metrics=_parse_metrics(
+            _require(raw, "metrics", "result"), evaluation.n, provenance
+        ),
     )
 
 
