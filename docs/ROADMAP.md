@@ -536,14 +536,17 @@ Temperature scaling (fitted on clean validation, as its method requires) and MC 
 ### 12.4 Subgroup reporting rules
 
 The fine-grained axes slice different populations — lighting partitions all 18,582 validation
-records (3,255 + 14,315 + 1,012), depictions sum to 9,291 (the person half), gender and age
-sum to neither.
+records (3,255 + 14,315 + 1,012), depictions sum to 9,291 (the **no-person** half — a person
+in a painting is labelled no-person), distance covers only the person half, and gender and age
+sum to neither. Operative N per slice comes from the manifest (§21 framing).
 
 1. **Compute shift deltas per axis. Never pool across axes.** Pooling averages over different
    denominators and is meaningless.
 2. **Print N in every table header.**
-3. **No 15-bin equal-width ECE on any slice below ~1,000 test samples.** This excludes
-   Age: Older (N=276) and flags Age: Young (N=884). Those slices get Brier, NLL, and 10-bin
+3. **No 15-bin equal-width ECE on any slice below ~1,000 test samples.** The list of slices
+   this excludes is computed from the **measured test counts** in the manifest, not inherited
+   from the paper (DECISIONS.md, subgroup ADR). By the paper's counts it would catch Age: Older
+   (276), Age: Young (884) and Depiction: Person (978). Those slices get Brier, NLL, and 10-bin
    adaptive ECE only.
 4. **Age: Older is reported, not dropped.** It is the only older-adult slice on a fairness
    axis; deleting it is a worse paper than reporting it with honest error bars.
@@ -821,7 +824,12 @@ objective, the output head, or quantization — not to architecture search.
 
 ## 21. RESOLVED REFERENCE VALUES — verified 2026-10-28
 
-Quotable. The agent uses these and does not re-derive them from memory.
+Quotable as **published reference values**. The agent uses these and does not re-derive them
+from memory. **Where the frozen manifest differs, measurement supersedes:** the operative
+count is the one measured from `manifests/splits_v1.json`, and the published value stays here
+as the reference. Known divergences: Table 5 distance and depiction counts
+(`docs/DECISIONS.md`, "Subgroup counts: measured manifest supersedes paper Table 5"); the
+Hugging Face `train_quality` size (DECISIONS.md "CORRECTION").
 
 **Wake Vision splits** (TFDS catalog; Wake Vision paper Table 2)
 
@@ -842,7 +850,9 @@ Quotable. The agent uses these and does not re-derive them from memory.
 | Lighting | Dark / Normal / Bright | 3,255 / 14,315 / 1,012 | 9,420 / 43,010 / 3,332 |
 | Depictions | Person / Non-person / None | 356 / 352 / 8,583 | 978 / 1,101 / 25,802 |
 
-Restricted-metric slices (§12.4.3): **Age: Older** (276), **Age: Young** (884).
+Restricted-metric slices (§12.4.3): **to be recomputed from measured test counts** once the
+test shards are audited. By the paper's test column the ~1,000 threshold catches **Age: Older**
+(276), **Age: Young** (884) and **Depiction: Person** (978).
 
 **MLPerf Tiny VWW reference** (MLPerf Tiny paper, Table 1)
 

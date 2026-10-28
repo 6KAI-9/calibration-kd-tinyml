@@ -293,3 +293,62 @@ Revisit if P2 shows the cap forcing a smaller effective batch than §3 needs, or
 hardware. A change here is an environment change and gets its own entry.
 
 Invalidates: nothing (no training has run).
+
+---
+
+## 2026-10-28 — Subgroup counts: measured manifest supersedes paper Table 5 (distance, depiction)
+
+**Finding (stop-and-ask, resolved by the user).** On `validation`, three of §21's five axes
+reproduce exactly from the Hugging Face shards; two do not.
+
+| Axis | Paper, Table 5 (Val) | Measured, manifest (Val) | Tagged records |
+| --- | --- | --- | --- |
+| Gender F / M / Unknown | 684 / 1,310 / 1,612 | 684 / 1,310 / 1,612 | identical |
+| Age Young / Middle / Older / Unknown | 275 / 2,133 / 90 / 1,299 | 275 / 2,133 / 90 / 1,299 | identical |
+| Lighting Dark / Normal / Bright | 3,255 / 14,315 / 1,012 | 3,255 / 14,315 / 1,012 | identical |
+| **Distance Near / Medium / Far** | 5,457 / 2,213 / 398 | **5,514 / 2,193 / 907** | 8,068 → 8,614 |
+| **Depiction Person / Non-person / None** | 356 / 352 / 8,583 | **369 / 368 / 8,554** | 9,291 → 9,291 |
+
+Sources. Paper: Wake Vision, arXiv:2405.00892 — Table 5 in v5 (2025-06-02); the same counts,
+cell for cell, appear in v6 (2026-04-30), the latest version. §21 is therefore a correct
+transcription (checked independently against both versions). Measured:
+`scripts/audit_subgroups.py` over `manifests/splits_v1.json`, built from the 11
+SHA-256-verified `validation` shards of `Harvard-Edge/Wake-Vision`.
+
+**What kind of divergence it is.** Every axis is mutually exclusive in the release: no record
+carries more than one flag of the same axis, so this is not a semantics change (Far does not
+overlap Near/Medium). Distance is a **coverage** change — 546 more person images are tagged,
+mostly Far (+509). Depiction is a **reassignment** — the same 9,291 records are tagged, a few
+moved from None to Person / Non-person. Distance tags occur only on `person = 1`; depiction
+tags only on `person = 0`.
+
+**Release identity — not established.** The Hugging Face card names no version. Its data
+uploads are dated 2024-05-31, two days after Dataverse v4.0/v4.1 (2024-05-29); TFDS 1.0.0
+says it is based on Dataverse v2.0. That suggests the mirror is v4.x, but this is inferred
+from dates, not stated anywhere. It also does not explain the gap cleanly: v5 and v6 of the
+paper postdate the release and still print the original table.
+
+**Decision (user).**
+1. **Operative values are the measured counts from the frozen manifest.** The paper's Table 5
+   is kept as a documented reference. Tests assert the operative values; for the six
+   divergent validation cells those are measured regression pins — the §13.3 kind, not
+   independently derived — and are backed by independent structural checks (per-axis
+   exclusivity; distance only on the person half; depiction only on the no-person half).
+2. **§21 is reframed:** published reference values, superseded by measurement where the
+   frozen artifact differs.
+3. **§12.4.3's restricted-metric list is recomputed from measured TEST counts** once the
+   test shards are in and audited — not inherited from the paper. Age: Older reproduced
+   exactly on validation (90); its test count (paper: 276) is not yet measured. Note that
+   the rule's own threshold (~1,000 test samples) already catches a slice the current list
+   omits: Depiction: Person is 978 in the paper's test column. Far (paper 1,140) and
+   Non-person depiction (paper 1,101) sit close to the line and may cross it either way.
+4. `manifests/splits_v1.json` is **not hash-locked** until the test shards are in and their
+   column of the audit is reviewed.
+
+Also corrected: §12.4 said depictions are "the person half"; they are the no-person half.
+
+**Consequence.** `far` and `person_depiction` are two of the four `shiftrep` slices (§11.3),
+and distance and depiction are shift-evaluation axes: every N reported for them comes from
+the manifest, and the paper's counts are quoted only as the published reference.
+
+Invalidates: nothing (no evaluation has run).
