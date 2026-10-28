@@ -3,7 +3,7 @@ artifacts/*
 __pycache__/
 *.pyc
 .venv/
-data/
+/data/
 *.tfrecord
 *.npz
 .ruff_cache/
