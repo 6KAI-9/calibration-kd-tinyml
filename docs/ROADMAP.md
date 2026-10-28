@@ -179,7 +179,7 @@ unit of analysis. **The contribution is a measurement, not a method.**
 | Student | MobileNetV1, width ×0.25, 96×96×3, 2 classes |
 | Teacher | ResNet-50, ImageNet-pretrained, 224×224 |
 | Task | Binary single-label, person / no-person |
-| Training data | Wake Vision `train_quality` (1,248,230 imgs, 6.8% label error) |
+| Training data | Wake Vision `train_quality` parts 0–1 of the Hugging Face mirror (104,020 imgs; split-level label error 6.8%) — the §5.2 frame |
 | Banned | Wake Vision `train_large` (15.2% label error) |
 | Primary eval | Wake Vision `test` (55,763) |
 | Anchor eval | VWW test — the only split with a published V1 ×0.25 reference |
@@ -202,16 +202,51 @@ Consequence: no published MobileNetV1 ×0.25 number exists on Wake Vision. The o
 anchor is MLPerf Tiny's ~86% on VWW. Gate 1 is therefore defined on **VWW test**, and the
 Wake Vision test number is recorded but not gated on the first run.
 
-### 5.2 Open decision — subsampling `train_quality`
+### 5.2 Two decisions, not one — resolved 2026-10-28, figures corrected same day
 
-1.25M images at 224×224 through ResNet-50 is a one-time teacher-logit caching cost, but not
-a small one on 8 GB. A deterministic stratified subsample makes the budget comfortable and
-breaks comparability with the published anchor. **Decide before P2. Record size and seed in
-`docs/DECISIONS.md`. The agent must not choose this alone** (§17 stop-and-ask).
+Earlier drafts treated "subsample `train_quality`" as a single decision. It is two, with
+different reversibility, and conflating them was an error. See `docs/DECISIONS.md`,
+"CORRECTION: acquisition figures, download frame, and the link cap".
+
+**Download frame — DECIDED (user).** `validation` + `test` in full, plus `train_quality`
+parts 0–1 of the Hugging Face mirror: 60 shards, 27.89 GiB, **104,020 examples**. Gate 1 is
+anchored on VWW, whose training data comes from a 115k-image COCO2014 pool with the 8k
+minival held out (arXiv:1906.05721); full `train_quality` was never required by the gate.
+The full split is not on the mirror anyway — `part_21` is missing (1,196,221 of 1,248,230)
+— and at ~320 GiB it would take ~2 days at the link cap (§6.0).
+
+**Training decision — DEFERRED to P2.** `subsample: null` stays in the config and means
+*no subsampling within the frame*. If teacher-logit caching proves too slow on the hardware,
+subsample in the loader at P2 and record size and seed in `docs/DECISIONS.md` then.
+**The agent must not choose this alone** (§17).
 
 ---
 
 ## 6. DATA
+
+### 6.0 Acquisition — Hugging Face parquet shards, not TFDS
+
+TFDS lists `wake_vision` at **239.25 GiB** and does not serve prepared files for it: a
+validation-only `tfds.load` builds from source via Dataverse and fetches the banned
+`train_large` CSV first. That route is dead.
+
+`Harvard-Edge/Wake-Vision` on Hugging Face stores each split as parquet shards:
+`data/validation-000NN-of-00011.parquet` (4.93 GiB), `data/test-000NN-of-00032.parquet`
+(14.74 GiB), and `train_quality` as 23 parts × 30 shards
+(`data/train_quality_part_P-000NN-of-00030.parquet`, ~14 GiB and 52,010 examples per part;
+`part_21` is missing). A dropped connection costs one shard, not a restart.
+
+**Fetch order:** `validation` + `test` first (43 shards, 19.67 GiB) — all P0 needs — then
+`train_quality` parts 0–1 (60 shards, 27.89 GiB) in the background. ~7 h in total.
+
+**Link cap.** Downloads run at ~1.75–2.0 MB/s total, and parallel tools (`hf_transfer` ×16,
+`aria2c -x16`) do not raise it — measured, in `docs/DECISIONS.md`. Do not spend effort
+optimising the fetch.
+
+`manifests/splits_v1.json` records the exact shard list and per-shard SHA-256 in its
+provenance block, so the §6.3 hash stays verifiable against a known acquisition.
+
+**`build_manifest.py` must not assume a TFDS directory layout.**
 
 ### 6.1 Splits (verified, §21)
 
@@ -584,11 +619,22 @@ Positions, not dates. The sequence advances when work advances.
 ### P0 — Scaffolding, split lock, op support
 Repo, determinism verification, manifest + hash, sealing guard, subgroup audit, untrained
 converter op test, full config schema.
+
+**Runs entirely on `validation` + `test` (43 shards, 19.67 GiB).** Nothing in P0 reads
+`train_quality`; parts 0–1 (60 shards) download in the background (§6.0). Do not idle the
+build on them.
 **Gate command:** `make p0` → `pytest tests/test_manifest* tests/test_sealing* tests/test_tflite_ops -q`
 
 ### P1 — Baseline (the gate everything rests on)
 Data pipeline from manifest. FP32 MobileNetV1 ×0.25 on `train_quality`. INT8 PTQ. Evaluate
 on VWW test **and** Wake Vision test.
+
+**Carries the second half of the determinism check.** P0's `verify_determinism.py` covers
+GPU kernel determinism only — the input pipeline did not exist when it was written. The
+dominant nondeterminism source here is `tf.data`: shuffle buffers, parallel interleave, and
+the §6.2 random crop and flip. P1 task 1.3b re-runs determinism end to end against the real
+loader and asserts **byte-identical augmented batches**, not just weights (§13.2). A seeded
+model with an unseeded input pipeline is a passing test and an irreproducible project.
 **Gate command:** `make p1-gate`
 
 ### P2 — Teachers and softmax KD
@@ -715,7 +761,8 @@ Halt and raise with Kaustav. Do not work around these.
 - Teachers A and B indistinguishable after a full objective sweep
 - Evidence collapse persists after both annealing and λ_kd loop-backs
 - Any §5 locked value would need to change
-- The §5.2 subsample decision — **the agent must not pick this alone**
+- The §5.2 *training* subsample decision at P2 — **the agent must not pick this alone**
+  (the *download* frame is decided: `train_quality` parts 0–1, §5.2)
 - A reference figure in §21 does not reproduce from its cited source
 - **Any result that looks too good.** A large ECE improvement at no accuracy cost is more
   likely a leak between train and eval than a finding.

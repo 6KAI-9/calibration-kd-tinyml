@@ -194,3 +194,68 @@ Resolves the download half of the OPEN subsampling entry above; the training hal
    agent still does not choose them alone (§17).
 
 Invalidates: nothing (pre-code).
+
+---
+
+## 2026-10-28 — CORRECTION: acquisition figures, download frame, and the link cap
+
+Supersedes the figures (not the reasoning about reversibility) in four entries above:
+"RESOLVED: §5.2 splits into two decisions", "Dataset acquisition moves from TFDS to Hugging
+Face parquet shards", "P0 reordered so the download is not on the critical path", and
+"§5.2 split into two decisions (user)". Those entries assumed `train_quality` was 30 shards
+(~42 GiB) and validation + test ~2.5 GiB. Measured against the source, neither holds.
+
+**What `Harvard-Edge/Wake-Vision` actually contains** (README `dataset_info` + repo tree):
+
+| Split | Layout | On disk | Examples |
+| --- | --- | --- | --- |
+| `validation` | 11 shards | 4.93 GiB | 18,582 (matches §21) |
+| `test` | 32 shards | 14.74 GiB | 55,763 (matches §21) |
+| `train_quality` | 23 parts × 30 shards | ~320 GiB | 1,196,221 — **not** §21's 1,248,230 |
+
+`train_quality_part_21` is absent (its first shard returns HTTP 404); each part holds 52,010
+examples, which accounts for the gap. The full split is therefore not obtainable from this
+mirror, and at ~320 GiB it would exceed TFDS's entire 239.25 GiB dataset anyway.
+
+**TFDS is not a fallback.** `tfds.load("wake_vision", split="validation")` does not fetch
+prepared files from GCS: it builds from source via `dataverse.harvard.edu` → Dataverse S3
+(`dvn-cloud-iqss`), requests `wake_vision_train_large.csv` even for a validation-only load,
+and stalled on dropped connections (0 MiB after 54 s).
+
+**Download frame — DECIDED by the user:** `validation` + `test` in full (43 shards,
+19.67 GiB) and `train_quality` parts 0–1 (60 shards, 27.89 GiB, **104,020 examples**,
+counted from the parquet footers). ~47.6 GiB total, ~7 h at the link cap below. Every shard
+is SHA-256-verified against its Hugging Face LFS object id.
+
+**Rationale.** Gate 1 is anchored on VWW, and full `train_quality` was never required by the
+gate. VWW draws its training data from a pool of 115k COCO2014 train+val images, holding out
+the 8k-image minival for evaluation (Chowdhery et al., arXiv:1906.05721) — the anchor model
+trained on the same order of data as this frame. Full `train_quality` adds days of download
+for a gate that does not depend on it.
+
+**Consequences.**
+- §5's "Training data" row changes from the full split to the frame. §21 keeps the
+  published full-split counts; they describe the dataset, not what this project trains on.
+- `data.subsample: null` now means *no subsampling within the frame*. The §5.2 training
+  decision (subsample further, at P2) stays deferred and still needs the user (§17).
+- Parts 0–1 are a contiguous slice of the mirror's ordering, not a drawn sample. Before P1
+  trains on them, their person fraction and subgroup-tag rates are checked against
+  `validation` to rule out an ordering artefact (STATE task 0.7b).
+
+**Link cap — measured; do not re-litigate.** Throughput is capped at ~1.75–2.0 MB/s on the
+link, upstream of both network stacks; parallel downloaders do not raise it. 60 s per run on
+the same verified shard, total measured on the Wi-Fi adapter with a background fetch running:
+
+| Method | Link total | Of which the tested tool |
+| --- | --- | --- |
+| background fetch only | 1.925 MB/s | — |
+| curl, 1 connection (Windows) | 1.763 MB/s | ~0.84 MB/s |
+| `hf_transfer`, 16 connections (WSL) | 2.038 MB/s | ~1.79 MB/s |
+| `aria2c -x16 -s16` (Windows) | 1.747 MB/s | ~1.60 MB/s |
+
+More connections take bandwidth from the concurrent stream instead of adding to the total.
+Single-stream WSL vs Windows on an identical file showed no consistent stack difference
+(each won one round). Traffic to huggingface.co routes through the Cloudflare WARP
+interface; whether WARP or the ISP sets the cap was not tested and is not blocking.
+
+Invalidates: nothing (pre-code; no manifest exists yet).

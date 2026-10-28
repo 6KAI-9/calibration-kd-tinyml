@@ -37,7 +37,8 @@ architecture.
 - **TensorFlow / Keras end to end.** No PyTorch, no ONNX, no ExecuTorch. PT2E uses a
   different quantization scheme and breaks the MLPerf Tiny anchor Gate 1 depends on.
 - **Student MobileNetV1 ×0.25 @ 96×96. Teacher ResNet-50 @ 224×224.**
-- **Train on Wake Vision `train_quality`** (6.8% label error). **`train_large` is banned**
+- **Train on Wake Vision `train_quality`** (6.8% label error) — frame: parts 0–1 of the
+  Hugging Face mirror, 104,020 images (§5.2; full split never required by Gate 1). **`train_large` is banned**
   (15.2%) — label noise corrupts a calibration measurement far worse than an accuracy one.
 - **Gate 1 is anchored on the VWW test set**, because no published MobileNetV1 ×0.25 number
   exists for Wake Vision. The Wake Vision test number is recorded, not gated, on first run.

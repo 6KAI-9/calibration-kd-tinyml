@@ -7,13 +7,14 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** In progress — 9 of 16 tasks done.
+**P0 — Scaffolding, split lock, op support.** In progress — 9 of 17 tasks done.
 
-**Next action:** start the Hugging Face fetch (§6.0), then 0.7 — `scripts/build_manifest.py`
-against the parquet-shard layout, **not** a TFDS layout. Acquisition is decided: `validation`
-and `test` first (~2.5 GiB, ~45 min), with the 30 `train_quality` shards downloading in the
-background. Nothing in P0 reads `train_quality`, so the big download is never the critical
-path. 0.9, 0.12 and 0.13 need no data at all and can run while the first fetch completes.
+**Next action:** 0.7 — `scripts/build_manifest.py` against the parquet-shard layout, **not** a
+TFDS layout, once `validation` + `test` finish downloading (0.6b). The data-free tasks 0.9,
+0.12, 0.13 are done. `train_quality` parts 0–1 start automatically after 0.6b verifies clean.
+
+**Data on disk (WSL):** `~/data/wake_vision_hf/data/*.parquet`, SHA-256-verified per shard
+against the Hugging Face LFS ids. Frame and link cap: DECISIONS.md "CORRECTION" entry.
 
 **Blocked on:** nothing for 0.6–0.13. Gate 0 (`make p0`) needs `make` in WSL:
 `wsl -d Ubuntu -- sudo apt-get install -y make` (needs the user's sudo password).
@@ -22,16 +23,17 @@ path. 0.9, 0.12 and 0.13 need no data at all and can run while the first fetch c
 selects the venv on ext4 and carries the TF 2.21 cuSOLVER workaround (DECISIONS.md).
 From Windows, call `wsl` from PowerShell; Git Bash rewrites `/mnt/c/...` paths.
 
-**Open decision carried forward:** §5.2 is now two decisions. The **download** half is
-DECIDED — full `train_quality`, no subsample. The **training** half is deferred to P2 and
-stays `subsample: null` in config until then; the agent must not decide that one alone (§17).
+**Open decision carried forward:** §5.2 is two decisions. The **download** frame is DECIDED —
+`validation` + `test` in full, `train_quality` parts 0–1 (104,020 examples). The **training**
+half is deferred to P2 and stays `subsample: null` (no subsampling within the frame); the
+agent must not decide that one alone (§17).
 
 ---
 
 ## Sequence position
 
 ```
-P0  ██████░░░░  9/16 tasks
+P0  █████░░░░░  9/17 tasks
 P1  ░░░░░░░░░░  blocked by P0
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
@@ -82,10 +84,14 @@ as they are discovered.
 - [x] 0.4 `scripts/verify_determinism.py` written, fails, then passes — `6d59ba9`
 - [x] 0.5 Environment recorded in §0 above
 - [x] 0.6 `configs/experiment_schema.yaml` — full schema per ROADMAP §8.2, every key present
-- [ ] 0.6b Fetch `validation` + `test` parquet shards from Hugging Face (§6.0)
-- [ ] 0.6c Start the 30 `train_quality` shards in the background — do not wait on them
+- [ ] 0.6b Fetch `validation` + `test` parquet shards from Hugging Face (§6.0) — 43 shards,
+      19.67 GiB, in progress
+- [ ] 0.6c Fetch `train_quality` parts 0–1 (60 shards, 27.89 GiB) in the background — queued
+      to start after 0.6b verifies clean; do not wait on them
 - [ ] 0.7 `scripts/build_manifest.py` → `manifests/splits_v1.json`, parquet-shard layout,
       with shard list + checksums in the provenance block
+- [ ] 0.7b Frame check: person fraction and subgroup-tag rates of `train_quality` parts 0–1
+      vs `validation`, to rule out an ordering artefact in the mirror (DECISIONS.md CORRECTION)
 - [ ] 0.8 SHA-256 computed and hardcoded into the schema
 - [x] 0.9 `src/data/sealing.py` + `test_sealing_raises`
 - [ ] 0.10 `scripts/audit_subgroups.py` → counts reproduce ROADMAP §21 exactly
