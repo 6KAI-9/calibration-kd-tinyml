@@ -1,0 +1,42 @@
+# calibration-kd-tinyml — gate and workflow commands (ROADMAP §0, §13.5, §14, §15).
+# Run inside WSL from the repo root. Every recipe sources scripts/env.sh first: it selects the
+# venv on ext4 and carries the TF 2.21 cuSOLVER workaround (docs/DECISIONS.md).
+# Never run a TensorFlow target while the dataset fetch is running (DECISIONS.md, WSL cap).
+
+SHELL := /bin/bash
+.SHELLFLAGS := -eo pipefail -c
+ENV := source scripts/env.sh &&
+
+.PHONY: setup manifest audit-subgroups determinism p0 ci
+
+## Install the locked environment.
+setup:
+	$(ENV) uv sync --locked
+
+## Rebuild manifests/splits_v1.json from the committed shard list (§6.3).
+manifest:
+	$(ENV) python scripts/build_manifest.py --splits validation test train_quality
+
+## Print the §21 subgroup table for validation and test from the manifest.
+audit-subgroups:
+	$(ENV) python scripts/audit_subgroups.py --split validation
+	$(ENV) python scripts/audit_subgroups.py --split test
+
+## Fixed seed => bit-identical weights (§0.4).
+determinism:
+	$(ENV) python scripts/verify_determinism.py
+
+## Gate 0. §14's command (manifest, sealing, op support) plus the rest of §15's Gate 0
+## table: subgroup audit, split arithmetic, determinism.
+p0:
+	$(ENV) python -m pytest -q tests/test_manifest* tests/test_sealing* tests/test_tflite_ops.py \
+		tests/test_subgroup_counts.py tests/test_split_arithmetic.py
+	$(ENV) python scripts/verify_determinism.py
+
+## Full gate (§13.5): lint -> format -> types -> tests with coverage -> determinism.
+ci:
+	$(ENV) ruff check src scripts tests
+	$(ENV) ruff format --check src scripts tests
+	$(ENV) mypy --strict src/metrics src/losses
+	$(ENV) python -m pytest -q --cov=src
+	$(ENV) python scripts/verify_determinism.py
