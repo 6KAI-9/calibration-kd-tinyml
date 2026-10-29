@@ -18,6 +18,9 @@ from typing import Any
 
 MANIFEST = Path(__file__).resolve().parents[1] / "manifests" / "splits_v1.json"
 RESTRICTED_THRESHOLD = 1_000  # §12.4.3: no 15-bin equal-width ECE below ~1,000 samples
+# §12.4.3 list, frozen by the user 2026-10-29 before any model ran (DECISIONS.md). It is the
+# operative list; the threshold rule above only checks it still covers every small slice.
+RESTRICTED_SLICES = [("age", "older"), ("age", "young"), ("depiction", "person")]
 
 # §21 axis -> subgroup -> Wake Vision flag column.
 SUBGROUPS: dict[str, dict[str, str]] = {

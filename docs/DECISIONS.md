@@ -551,3 +551,32 @@ from other parts before P1 trains (~0.5 GB each at the link cap) is a §5.2-adja
 and is not made here.
 
 Invalidates: nothing (no training has run).
+
+---
+
+## 2026-10-29 — User decisions on the test-column audit and frame check
+
+Resolves the open items of the two 2026-10-29 entries above.
+
+1. **Unlabelled test record: excluded at evaluation time, not from the manifest.**
+   `13674278795_586e706fde_o.jpg` stays in `manifests/splits_v1.json`. The evaluation frame
+   filters it out with a logged count, so **test N = 55,762**. The loader (P1 task 1.1)
+   rejects any `person` label not in {0, 1}. The paper's test lighting column summing one
+   short confirms the paper excluded the same record.
+2. **Restricted-metric list (§12.4.3) frozen now, before any model runs:**
+   **Age: Older, Age: Young, Depiction: Person.** Depiction: Person (measured 1,028) stays
+   on the list: the ~1,000 cutoff is a round number, and a ~5% count change must not flip a
+   metric choice. Frozen as `RESTRICTED_SLICES` in `scripts/audit_subgroups.py`, pinned by
+   `test_restricted_list_is_frozen`; the threshold rule now only checks the frozen list
+   still covers every slice under the cutoff.
+3. **No subgroup tags on `train_quality` → a paper limitation.** The training frame's
+   subgroup representativeness cannot be checked; the paper says so (P6 task 6.2).
+4. **Frame probe before the hash lock.** One shard each from two distant parts (part 10,
+   part 20), **check-only — never added to the training frame**, run through the 0.7b
+   person and depiction checks at the same pre-fixed α = 0.01. A failure changes the frame,
+   so it runs before 0.8.
+5. **Hash lock (0.8) approved on two conditions:** (a) the frame probe passes; (b) a
+   validation-vs-test side-by-side for distance and depiction shows the same direction
+   (measured vs paper) on every cell, with test Far's measured/paper ratio within roughly
+   ±25% of validation's. Both hold → lock, `make p0`, tag `phase-0-green`. Either fails →
+   stop and show the table.

@@ -145,6 +145,20 @@ def test_restricted_slices_from_measured_test_counts() -> None:
     assert _audit().restricted_slices(_test_counts(), RESTRICTED_THRESHOLD) == expected
 
 
+FROZEN_RESTRICTED = [("age", "older"), ("age", "young"), ("depiction", "person")]
+
+
+def test_restricted_list_is_frozen() -> None:
+    """User decision 2026-10-29 (DECISIONS.md): frozen before any model runs. Depiction:
+    Person stays restricted although its measured count is just over the round cutoff."""
+    assert _audit().RESTRICTED_SLICES == FROZEN_RESTRICTED
+
+
+def test_frozen_list_covers_every_slice_the_rule_catches() -> None:
+    caught = _audit().restricted_slices(_test_counts(), RESTRICTED_THRESHOLD)
+    assert set(caught) <= set(_audit().RESTRICTED_SLICES)
+
+
 def test_age_older_stays_a_restricted_slice() -> None:
     """§12.4.4: Age: Older is reported with restricted metrics, never dropped."""
     restricted = _audit().restricted_slices(_test_counts(), RESTRICTED_THRESHOLD)
