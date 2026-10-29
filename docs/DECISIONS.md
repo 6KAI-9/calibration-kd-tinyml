@@ -832,3 +832,26 @@ distillation into a student network is much less effective." Supersedes the "ver
 it enters `paper/`" note in the amendments entry.
 
 Invalidates: nothing (no model has been evaluated).
+
+---
+
+## 2026-10-29 — Minival checks: subset of val2014; Flickr overlap with the Wake Vision splits
+
+Run on the downloaded `annotations_trainval2014.zip` and `mscoco_minival_ids.txt`
+(`tensorflow/models@feec308`), no TensorFlow.
+
+- **Minival ⊂ val2014, fully:** 8,059 unique ids, all in `instances_val2014` (40,504
+  images), none in `instances_train2014`. This confirms the previous entry's exclusion of
+  the MLPerf checkpoint: the Silicon Labs set is built from all of `val2014`, so every
+  minival image was in its pool.
+- **Flickr-id overlap** (Wake Vision filename prefix vs the photo id in each minival image's
+  `flickr_url`; every minival URL parsed): **6** minival images share a Flickr id with the
+  training frame (`train_quality` parts 0–1) and are excluded from minival evaluation under
+  the user's rule — the reported Gate 1 N is 8,059 − 6 = 8,053 before labelling. The ids are
+  recomputed and written by the 1.8b builder, not hand-copied.
+- **Flagged, not decided:** **3** minival images also share a Flickr id with Wake Vision
+  `validation` (used for checkpoint and Teacher B selection) and **8** with Wake Vision
+  `test`. Only the training-frame overlap was in scope of the rule; whether the 3
+  validation overlaps should also be excluded is the user's call.
+
+Invalidates: nothing (no model has been evaluated).

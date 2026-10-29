@@ -10,10 +10,11 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 **P1 — Baseline.** In progress — 5 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Next action:** 1.5 `src/train.py` — config-driven; the MLPerf reference recipe goes in
-the config (DECISIONS.md 2026-10-29 roadmap amendments). Per-epoch reshuffle: seed + epoch for `shuffle_seed` and
-`augment_seed`. **No TensorFlow while the COCO fetch runs** (1.8b, `~/data/coco_fetch.log`);
-write and unit-test 1.5 against fixtures only until it finishes.
+**Next action:** run `tests/test_train.py` (+ `make ci`) once the COCO fetch finishes —
+1.5 `src/train.py` is written, red→green not yet observed. **No TensorFlow while the fetch
+runs** (1.8b, `~/data/coco_fetch.log`). Then 1.6 (baseline training run).
+**Minival checks done** (DECISIONS.md 2026-10-29): minival ⊂ val2014; 6 Flickr overlaps with
+the frame (excluded); 3 with WV validation + 8 with WV test flagged for the user.
 **In flight:** 1.8b download — COCO2014 `val2014.zip` + annotations (≈6.9 GB) to
 `~/data/coco2014/`, started 2026-10-29; verify minival ⊂ val2014 once annotations land.
 **Gate 1 = sanity gate, floor only** (DECISIONS.md 2026-10-29, Gate 1 anchor): no minival
