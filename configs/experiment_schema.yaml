@@ -3,7 +3,7 @@
 run:
   cell: c4
   seed: 1
-  manifest_sha256: "<locked in P0>"   # set by task 0.8 from manifests/splits_v1.json
+  manifest_sha256: "31676fc6f308a9446e9e5feed4ccaceb6e3140223074804d6f85425aa70127a1"   # locked by task 0.8 (2026-10-29); never edit the manifest after this
 data:
   train_split: wv_train_quality
   val_split: wv_validation

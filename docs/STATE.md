@@ -7,13 +7,19 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** In progress — 15 of 17 tasks done.
+**P0 — Scaffolding, split lock, op support.** In progress — 16 of 17 tasks done.
 
-**Next action — waiting on the user.** Remaining P0 tasks are blocked on human input:
-0.8 (hash lock) needs review of the DECISIONS.md 2026-10-29 test-column entry (unlabelled
-test record, restricted list); 0.14 (`make p0`) needs 0.8 first.
-P1 starts only after phase-0-green (§1, one phase per session). Manifest rebuilt
-2026-10-29 with all three splits.
+**Next action:** 0.14 — `make p0`, tag `phase-0-green`. Then P1 opens (new session, §1).
+**Manifest hash-locked 2026-10-29** (user-approved; both conditions held, DECISIONS.md):
+`manifests/splits_v1.json` must never change again.
+
+**Carried into P1 (user decisions, DECISIONS.md 2026-10-29):** task 1.1's loader rejects any
+`person` label not in {0, 1}; the one unlabelled test record stays in the manifest and is
+filtered at evaluation time with a logged count (test N = 55,762). Restricted-metric list
+frozen: Age: Older, Age: Young, Depiction: Person (`RESTRICTED_SLICES`). Paper limitation
+(6.2): `train_quality` has no subgroup tags, so the training frame's subgroup
+representativeness cannot be checked. Check-only probe (`manifests/probe_v1.json`, parts 10
+and 20) is never training data.
 
 **Fetch:** `bash scripts/fetch_shards.sh` from the repo root in WSL (resumable, SHA-verified,
 re-run safe; never two copies at once). Rate log: `bash scripts/log_fetch_rate.sh`.
@@ -26,10 +32,7 @@ train_quality parts 0–1 60). No fetch is running; the TF-during-download rule 
 **Data on disk (WSL):** `~/data/wake_vision_hf/data/*.parquet`, SHA-256-verified per shard
 against the Hugging Face LFS ids. Frame and link cap: DECISIONS.md "CORRECTION" entry.
 
-**Blocked on:** the user's review for 0.8 (see Next action). `make` is installed in WSL
-(`/usr/bin/make`, checked 2026-10-29). Dry run of the `p0` recipe's commands at `8ff2eaa`:
-pytest set + `verify_determinism.py` both exit 0 — **not** a gate run; Gate 0 still lacks
-`test_manifest_hash` (§13.1 row 2), which 0.8 adds.
+**Blocked on:** nothing. `make` is installed in WSL (`/usr/bin/make`, checked 2026-10-29).
 
 **Environment rule:** never run TensorFlow while the dataset fetch runs — serialise them
 (WSL capped at 8 GB RAM / 8 GB swap, DECISIONS.md).
@@ -63,7 +66,7 @@ agent must not decide that one alone (§17).
 ## Sequence position
 
 ```
-P0  █████████░  15/17 tasks
+P0  █████████░  16/17 tasks
 P1  ░░░░░░░░░░  blocked by P0
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
@@ -128,7 +131,8 @@ as they are discovered.
       — `scripts/frame_check.py` → `artifacts/frame_check.json`; person + depiction homogeneous
       across the 60 shards (α 0.01 pre-declared). Subgroup-tag half impossible: the frame has
       no fine-grained tags. Two limits recorded for the user (DECISIONS.md 2026-10-29).
-- [ ] 0.8 SHA-256 computed and hardcoded into the schema
+- [x] 0.8 SHA-256 computed and hardcoded into the schema — `run.manifest_sha256`,
+      `tests/test_manifest_hash.py` (hash computed from the file bytes in the test)
 - [x] 0.9 `src/data/sealing.py` + `test_sealing_raises`
 - [x] 0.10 `scripts/audit_subgroups.py` → counts reproduce ROADMAP §21 exactly — both
       columns audited; gender/age/lighting exact, distance/depiction measured-operative per
