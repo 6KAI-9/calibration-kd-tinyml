@@ -7,9 +7,11 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** In progress — 16 of 17 tasks done.
+**P0 — Scaffolding, split lock, op support.** **GREEN** — 17 of 17 tasks, tagged `phase-0-green` at `28e7d5b`.
 
-**Next action:** 0.14 — `make p0`, tag `phase-0-green`. Then P1 opens (new session, §1).
+**Next action:** P1 task 1.1 `src/data/loader.py` — in a **new session** (§1, one phase per
+session). Load TDD first. Follow-up for 1.1's neighbourhood, not P0: `frame_check.shard_homogeneity`
+raises a bare ZeroDivisionError if every label is the -1 sentinel (phase-end review, minor).
 **Manifest hash-locked 2026-10-29** (user-approved; both conditions held, DECISIONS.md):
 `manifests/splits_v1.json` must never change again.
 
@@ -66,8 +68,8 @@ agent must not decide that one alone (§17).
 ## Sequence position
 
 ```
-P0  █████████░  16/17 tasks
-P1  ░░░░░░░░░░  blocked by P0
+P0  ██████████  17/17 — phase-0-green
+P1  ░░░░░░░░░░  next
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -142,7 +144,7 @@ as they are discovered.
 - [x] 0.11 `test_split_arithmetic` — lighting slices sum to 18,582 — validation
 - [x] 0.12 `src/models/evidential_head.py` — ReLU evidence, both export variants
 - [x] 0.13 `scripts/test_tflite_ops.py` on an **untrained** model, both variants
-- [ ] 0.14 Gate 0 run, exit 0, tagged `phase-0-green`
+- [x] 0.14 Gate 0 run, exit 0, tagged `phase-0-green` — `make p0` exit 0 at `28e7d5b`
 
 **Gate 0 command:** `make p0`
 
@@ -242,13 +244,17 @@ as they are discovered.
 
 ## Last fully green commit
 
-_none yet_
+`28e7d5b` — `make p0` exit 0 and `make ci` exit 0 (2026-10-29).
 
 ---
 
 ## Latest gate evidence
 
-_none yet_
+- `make p0` → exit 0 against `28e7d5b` (2026-10-29): Gate 0 pytest set + `verify_determinism.py`
+  ("OK: 13 weight tensors byte-identical after 2 steps at seed 42"). Tag `phase-0-green`.
+- `make ci` → exit 0 against `28e7d5b`: ruff, ruff format, mypy --strict, full pytest, 100%
+  `src/metrics` coverage, unsourced-number check, determinism.
+- Phase-end `engineering:code-review` run: no critical issues; one minor follow-up (above).
 
 Every entry here is a gate command, its exit code, and the commit SHA it ran against.
 Nothing else counts as evidence.
