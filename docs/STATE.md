@@ -15,6 +15,11 @@ TFDS layout, once `validation` + `test` finish downloading (0.6b). The data-free
 
 **Fetch:** `bash scripts/fetch_shards.sh` from the repo root in WSL (resumable, SHA-verified,
 re-run safe; never two copies at once). Rate log: `bash scripts/log_fetch_rate.sh`.
+Drop-hardened: stall abort (<1 KB/s for 60 s), partials kept on INCOMPLETE, oversized or
+bad-checksum files deleted (3 BAD verdicts → GAVE UP), retry passes over failures only,
+outer rounds every 300 s until clean, timestamped outcomes (`tests/test_fetch_shards.py`).
+On disk when stopped 2026-10-29: test 32/32 + validation 11/11 verified; train_quality
+part_0 17/30 verified, shard 00017 partial.
 
 **Data on disk (WSL):** `~/data/wake_vision_hf/data/*.parquet`, SHA-256-verified per shard
 against the Hugging Face LFS ids. Frame and link cap: DECISIONS.md "CORRECTION" entry.
