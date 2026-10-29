@@ -7,11 +7,11 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 2 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
+**P1 — Baseline.** In progress — 3 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Next action:** 1.3 `scripts/dump_batch.py` → `artifacts/batch_s42.npz` + `test_pixel_range`,
-then 1.3b end-to-end determinism against the real loader (byte-identical augmented batches).
+**Next action:** 1.3b end-to-end determinism against the real loader (byte-identical
+augmented batches across processes, §13.2), then 1.4 `src/models/student.py`.
 Load TDD first.
 **Open for P2 (before 2.6), from the augmentation ADR:** cached teacher logits are per image,
 not per crop — accept and document the KD view mismatch, or cache K fixed crops per image.
@@ -73,7 +73,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  ██░░░░░░░░  2/11 tasks
+P1  ███░░░░░░░  3/11 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -164,7 +164,9 @@ as they are discovered.
       kept fraction U(0.9, 1.0) matching the MLPerf VWW reference's zoom-in (user rule:
       match it if milder than 0.5–1.0); stateless seeds, label-independent, train split
       only (`tests/test_augment.py`; DECISIONS.md augmentation entry)
-- [ ] 1.3 `scripts/dump_batch.py` → `artifacts/batch_s42.npz`, `test_pixel_range`
+- [x] 1.3 `scripts/dump_batch.py` → `artifacts/batch_s42.npz`, `test_pixel_range` — real
+      loader + augmentation at seed 42, student res from config, range guard raises on
+      any pixel outside [-1, 1] or non-finite; provenance in the npz (gitignored artifact)
 - [ ] 1.3b **End-to-end determinism against the real loader** — byte-identical augmented
       batches at a fixed seed, not just weights (§13.2). P0's check covers GPU kernels only;
       `tf.data` shuffle, interleave and the §6.2 crop/flip are unverified until this passes.
