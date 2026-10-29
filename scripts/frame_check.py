@@ -111,6 +111,34 @@ def frame_check(manifest: dict[str, Any], draws: int, seed: int) -> dict[str, An
     }
 
 
+def probe_check(
+    manifest: dict[str, Any], probe: dict[str, Any], draws: int, seed: int
+) -> dict[str, Any]:
+    """Do check-only shards from distant parts match the frame? (user decision 2026-10-29)
+
+    The same homogeneity test as the frame check, over the groups {frame, each probe shard}:
+    the whole frame is group 0 and probe shard ``i`` is group ``i + 1``.
+    """
+    frame = manifest["splits"][FRAME]["columns"]
+    extra = probe["splits"][FRAME]["columns"]
+    groups = [0] * len(frame["shard"]) + [s + 1 for s in extra["shard"]]
+    out: dict[str, Any] = {}
+    for label in LABELS:
+        result = shard_homogeneity(groups, frame[label] + extra[label], draws, seed)
+        result["groups"] = result.pop("shards")
+        result["probe_rates"] = {
+            str(shard): _rate([v for s, v in zip(extra["shard"], extra[label]) if s == shard])
+            for shard in sorted(set(extra["shard"]))
+        }  # fmt: skip
+        out[label] = result
+    return out
+
+
+def _rate(values: list[int]) -> float:
+    pos, labelled = label_rate(values)
+    return pos / labelled
+
+
 def _git_sha() -> str:
     return subprocess.run(
         ["git", "rev-parse", "HEAD"],
@@ -128,6 +156,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument("--draws", type=int, default=10_000)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--probe", type=Path, default=None, help="check-only probe manifest"
+    )
     args = parser.parse_args(argv)
     raw = args.manifest.read_bytes()
     report = frame_check(json.loads(raw), args.draws, args.seed)
@@ -135,6 +166,18 @@ def main(argv: list[str] | None = None) -> int:
         "manifest_sha256": hashlib.sha256(raw).hexdigest(),
         "git_commit": _git_sha(),
     }
+    if args.probe is not None:
+        probe_raw = args.probe.read_bytes()
+        report["probe"] = probe_check(
+            json.loads(raw), json.loads(probe_raw), args.draws, args.seed
+        )
+        report["provenance"]["probe_manifest_sha256"] = hashlib.sha256(
+            probe_raw
+        ).hexdigest()
+        for label, h in report["probe"].items():
+            print(
+                f"probe {label:9s} chi2={h['chi2']:.2f} df={h['df']} p={h['p_value']:.4f}"
+            )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", "utf-8")
     for label, h in report["homogeneity"].items():

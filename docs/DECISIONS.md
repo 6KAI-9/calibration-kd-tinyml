@@ -580,3 +580,28 @@ Resolves the open items of the two 2026-10-29 entries above.
    (measured vs paper) on every cell, with test Far's measured/paper ratio within roughly
    ±25% of validation's. Both hold → lock, `make p0`, tag `phase-0-green`. Either fails →
    stop and show the table.
+
+---
+
+## 2026-10-29 — Frame probe (decision 4) passes; hash-lock conditions both hold
+
+**Probe.** `manifests/hf_probe_shards_v1.tsv` lists shard 00000 of `train_quality` parts 10
+and 20 (chosen by index before any of their data was read), fetched SHA-256-verified to
+`~/data/wake_vision_hf_probe/` — a directory the frame's shard list never names.
+`manifests/probe_v1.json` is their manifest, built by the same `build_manifest.py`; nothing
+reads it except `scripts/frame_check.py --probe`. `tests/test_frame_probe.py` asserts the
+probe's shards and filenames are disjoint from `splits_v1.json`.
+
+**Result.** The 0.7b statistic over {frame, part 10 shard, part 20 shard} passes the
+pre-fixed α = 0.01 for both `person` and `depiction` with wide margin (values in
+`artifacts/frame_check.json`, regenerate with `python scripts/frame_check.py --probe
+manifests/probe_v1.json`). This also resolves the frame check's Limit 2 signal: the frame's
+higher binary `depiction` rate than validation's is shared by distant parts, so it is a
+property of `train_quality`, not of the parts 0–1 slice. The frame is unchanged.
+
+**Condition (b).** `test_test_divergence_has_the_validation_direction` (all six distance /
+depiction cells move the same way vs the paper on test as on validation) and
+`test_test_far_ratio_tracks_validation` (test Far's measured/paper ratio within ±25% of
+validation's) pass.
+
+**Consequence.** Both conditions of decision 5 hold: 0.8 locks the manifest hash.

@@ -145,7 +145,10 @@ def test_test_divergence_has_the_validation_direction(axis: str, group: str) -> 
 
 
 def test_test_far_ratio_tracks_validation() -> None:
-    val = _validation_counts()["distance"]["far"] / PAPER_TABLE_5_VALIDATION["distance"]["far"]
+    val = (
+        _validation_counts()["distance"]["far"]
+        / PAPER_TABLE_5_VALIDATION["distance"]["far"]
+    )
     test = _test_counts()["distance"]["far"] / PAPER_TABLE_5_TEST["distance"]["far"]
     assert abs(test / val - 1.0) <= FAR_RATIO_TOLERANCE
 
