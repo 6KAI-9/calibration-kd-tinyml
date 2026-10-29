@@ -124,6 +124,32 @@ def test_test_divergence_is_confined_to_the_documented_axes() -> None:
             assert counts[axis] == groups, axis
 
 
+# --- Hash-lock condition (b), user decision 2026-10-29: test diverges like validation ---
+
+DIVERGENT_AXES = ("distance", "depiction")
+FAR_RATIO_TOLERANCE = 0.25  # "within roughly ±25% of validation's ratio"
+
+
+def _sign(x: int) -> int:
+    return (x > 0) - (x < 0)
+
+
+@pytest.mark.parametrize(
+    ("axis", "group"),
+    [(a, g) for a in DIVERGENT_AXES for g in PAPER_TABLE_5_TEST[a]],
+)
+def test_test_divergence_has_the_validation_direction(axis: str, group: str) -> None:
+    val = _validation_counts()[axis][group] - PAPER_TABLE_5_VALIDATION[axis][group]
+    test = _test_counts()[axis][group] - PAPER_TABLE_5_TEST[axis][group]
+    assert _sign(test) == _sign(val) != 0
+
+
+def test_test_far_ratio_tracks_validation() -> None:
+    val = _validation_counts()["distance"]["far"] / PAPER_TABLE_5_VALIDATION["distance"]["far"]
+    test = _test_counts()["distance"]["far"] / PAPER_TABLE_5_TEST["distance"]["far"]
+    assert abs(test / val - 1.0) <= FAR_RATIO_TOLERANCE
+
+
 # --- §12.4.3 restricted-metric slices, recomputed from measured test counts (ADR item 3) ---
 
 
