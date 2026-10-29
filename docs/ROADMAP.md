@@ -360,6 +360,8 @@ data:
   student_res: 96
   teacher_res: 224
   normalization: "[-1,1]"
+  horizontal_flip: true          # §6.2; DECISIONS.md augmentation entry
+  crop_axis_fraction: [0.9, 1.0] # per-axis kept fraction (MLPerf VWW reference)
 model:
   student: mobilenet_v1_025
   head: evidential                # softmax | evidential

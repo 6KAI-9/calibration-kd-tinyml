@@ -7,12 +7,14 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 1 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
+**P1 — Baseline.** In progress — 2 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Next action:** 1.2 `src/data/augment.py` — random horizontal flip + random resized crop,
-nothing else (§6.2), seeded. Then 1.3 `dump_batch.py` / `test_pixel_range`, and 1.3b
-end-to-end determinism against the real loader. Load TDD first.
+**Next action:** 1.3 `scripts/dump_batch.py` → `artifacts/batch_s42.npz` + `test_pixel_range`,
+then 1.3b end-to-end determinism against the real loader (byte-identical augmented batches).
+Load TDD first.
+**Open for P2 (before 2.6), from the augmentation ADR:** cached teacher logits are per image,
+not per crop — accept and document the KD view mismatch, or cache K fixed crops per image.
 **Manifest hash-locked 2026-10-29:** `manifests/splits_v1.json` must never change again.
 Follow-up (minor, phase-end review): `frame_check.shard_homogeneity` raises a bare
 ZeroDivisionError if every label is the -1 sentinel.
@@ -71,7 +73,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  █░░░░░░░░░  1/11 tasks
+P1  ██░░░░░░░░  2/11 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -158,7 +160,10 @@ as they are discovered.
       hash-checked manifest, {0,1} labels enforced, -1 test record filtered only at
       evaluation (N = 55,762, logged), sealed splits raise from train path, 96/224
       preprocessing byte-deterministic, seeded two-level order (DECISIONS.md loader entry)
-- [ ] 1.2 `src/data/augment.py` — flip + random resized crop, nothing else
+- [x] 1.2 `src/data/augment.py` — flip + random resized crop, nothing else — per-axis
+      kept fraction U(0.9, 1.0) matching the MLPerf VWW reference's zoom-in (user rule:
+      match it if milder than 0.5–1.0); stateless seeds, label-independent, train split
+      only (`tests/test_augment.py`; DECISIONS.md augmentation entry)
 - [ ] 1.3 `scripts/dump_batch.py` → `artifacts/batch_s42.npz`, `test_pixel_range`
 - [ ] 1.3b **End-to-end determinism against the real loader** — byte-identical augmented
       batches at a fixed seed, not just weights (§13.2). P0's check covers GPU kernels only;

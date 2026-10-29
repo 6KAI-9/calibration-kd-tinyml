@@ -23,6 +23,8 @@ REQUIRED_KEYS: dict[str, set[str]] = {
         "student_res",
         "teacher_res",
         "normalization",
+        "horizontal_flip",
+        "crop_axis_fraction",
     },
     "model": {"student", "head", "evidence_activation"},
     "teacher": {"checkpoint", "objective", "focal_gamma", "label_smoothing"},

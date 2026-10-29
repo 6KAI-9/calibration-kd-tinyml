@@ -35,6 +35,8 @@ import polars as pl
 import tensorflow as tf
 import yaml
 
+from src.data.augment import AugmentConfig, augment
+from src.data.image import decode, to_model_input
 from src.data.sealing import is_sealed, require_unsealed
 
 REPO = Path(__file__).resolve().parents[2]
@@ -46,6 +48,7 @@ SPLITS = {
     "wv_validation": "validation",
     "wv_test": "test",
 }
+TRAIN_SPLIT = "wv_train_quality"  # the only split that is ever augmented
 LABELS = (0, 1)
 UNLABELLED = -1
 
@@ -127,14 +130,7 @@ def split_records(
 
 def preprocess(image_bytes: tf.Tensor, resolution: int) -> tf.Tensor:
     """Encoded image -> ``float32 [resolution, resolution, 3]`` in ``[-1, 1]`` (§6.2)."""
-    image = tf.io.decode_image(image_bytes, channels=3, expand_animations=False)
-    image.set_shape([None, None, 3])
-    resized = tf.image.resize(
-        image, [resolution, resolution], method="bilinear", antialias=True
-    )
-    # The antialias filter's weights are non-negative and sum to 1, so the exact result is
-    # within [0, 255]; float32 rounding can land ~1e-7 outside, which the clip removes.
-    return tf.clip_by_value(resized / 127.5 - 1.0, -1.0, 1.0)
+    return to_model_input(decode(image_bytes), resolution)
 
 
 def _order(records: Records, shuffle_seed: int | None) -> list[np.ndarray]:
@@ -165,8 +161,21 @@ def make_dataset(
     resolution: int,
     batch_size: int,
     shuffle_seed: int | None = None,
+    augment_config: AugmentConfig | None = None,
+    augment_seed: int | None = None,
 ) -> tf.data.Dataset:
-    """Batches of ``(images float32 [B, r, r, 3], labels int32 [B])`` for ``records``."""
+    """Batches of ``(images float32 [B, r, r, 3], labels int32 [B])`` for ``records``.
+
+    With ``augment_config`` (training split only), record ``i`` of the pass is augmented
+    with the stateless seed ``(augment_seed, i)``; the label never reaches the augmentation.
+    """
+    if augment_config is not None:
+        if records.split != TRAIN_SPLIT:
+            raise ValueError(
+                f"augmentation is for {TRAIN_SPLIT} only, not {records.split}"
+            )
+        if augment_seed is None:
+            raise ValueError("augment_config needs an augment_seed")
     order = _order(records, shuffle_seed)
 
     def generate() -> Iterator[tuple[bytes, int]]:
@@ -182,15 +191,23 @@ def make_dataset(
             tf.TensorSpec([], tf.int32),
         ),
     )
-    return (
-        dataset.map(
+    if augment_config is None:
+        mapped = dataset.map(
             lambda image, label: (preprocess(image, resolution), label),
             num_parallel_calls=tf.data.AUTOTUNE,
             deterministic=True,
         )
-        .batch(batch_size)
-        .prefetch(tf.data.AUTOTUNE)
-    )
+    else:
+        base = tf.constant(augment_seed, tf.int64)
+        mapped = dataset.enumerate().map(
+            lambda i, pair: (
+                augment(pair[0], resolution, tf.stack([base, i]), augment_config),
+                pair[1],
+            ),
+            num_parallel_calls=tf.data.AUTOTUNE,
+            deterministic=True,
+        )
+    return mapped.batch(batch_size).prefetch(tf.data.AUTOTUNE)
 
 
 def load_split(
@@ -200,6 +217,8 @@ def load_split(
     *,
     shuffle_seed: int | None = None,
     drop_unlabelled: bool = False,
+    augment_config: AugmentConfig | None = None,
+    augment_seed: int | None = None,
     manifest_path: Path = MANIFEST,
     data_dir: Path = DATA_DIR,
 ) -> tf.data.Dataset:
@@ -208,5 +227,6 @@ def load_split(
     manifest = read_manifest(manifest_path)
     records = split_records(manifest, split, drop_unlabelled=drop_unlabelled)
     return make_dataset(
-        manifest, records, data_dir, resolution, batch_size, shuffle_seed
-    )
+        manifest, records, data_dir, resolution, batch_size, shuffle_seed,
+        augment_config=augment_config, augment_seed=augment_seed,
+    )  # fmt: skip

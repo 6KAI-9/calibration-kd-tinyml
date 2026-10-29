@@ -637,3 +637,53 @@ fix the following, so they are recorded here before any model trains.
   other value. The manifest's SHA-256 is checked against the locked hash on every load.
 
 Invalidates: nothing (no model has trained).
+
+---
+
+## 2026-10-29 — Augmentation (task 1.2): crop matched to the MLPerf VWW reference (user)
+
+**User decision.** Scale 0.5–1.0, aspect 3/4–4/3, the same augmentation for the P1 baseline
+and all four cells — **unless the MLPerf Tiny VWW reference is milder, in which case match
+the reference**, since Gate 1 compares against it.
+
+**The reference** (`mlcommons/tiny`, `benchmark/training/visual_wake_words/train_vww.py` at
+commit `4addd0f`): Keras `ImageDataGenerator(rotation_range=10, width_shift_range=0.05,
+height_shift_range=0.05, zoom_range=.1, horizontal_flip=True, rescale=1/255)`, applied to
+images pre-resized to 96 × 96. Semantics read from the installed Keras source
+(`keras/src/legacy/preprocessing/image.py`), not from memory: `zoom_range=0.1` becomes
+`[0.9, 1.1]`, with `zx, zy` drawn **independently** per axis; the zoom matrix goes to
+`scipy.ndimage.affine_transform`, which maps output to input coordinates, so `z < 1` is a
+zoom-in (a crop keeping fraction `z` of that axis) and `z > 1` a zoom-out with edge fill.
+**This is far milder than 0.5–1.0**, so the reference is matched.
+
+**What is implemented** (`src/data/augment.py`, config `data.crop_axis_fraction`,
+`data.horizontal_flip`): per-axis kept fraction ~ U(0.9, 1.0) independently, at a uniformly
+random position, then the same resize-and-normalize as the unaugmented path; horizontal flip
+with p = 0.5. Kept area 0.81–1.0, aspect 0.9–1.11 — the reference's zoom-in envelope.
+Not carried over, because §6.2 ("flip + random resized crop, **nothing else**") is locked:
+the reference's ±10° rotation, its zoom-out half (`z > 1`, which pads rather than crops),
+and its separate ±5% shift (translation here comes only from crop placement, up to 10% of
+an axis). Matching those would need a §6.2 change and an ADR; flagged, not done.
+
+**Reasons beyond crop-induced label noise (user):**
+1. **KD target / view mismatch.** Cached teacher logits (P2 task 2.6) are computed per
+   image, not per crop. Any content-changing crop gives the student a KD target for a view it
+   is not seeing, and that error sits on the calibration-transfer path the project measures.
+   A milder crop means a smaller mismatch. **Flag for P2:** either accept and document the
+   mismatch, or cache teacher logits for K fixed crops per image and have the student sample
+   among them (K× one-time teacher cost, trivial storage). To be decided before 2.6.
+2. **Shift-axis contamination.** Crop-induced person dropout concentrates on small subjects —
+   the Far slice, which is a shift-evaluation axis. Aggressive cropping would contaminate
+   training for an evaluation condition.
+
+**Label independence.** No augmentation function receives the label, so no class-conditional
+rule can exist (a model could learn one as a shortcut). Pinned by
+`test_augmentation_never_receives_the_label` and `test_augmentation_is_label_independent`
+(same images, different labels, same seeds ⇒ byte-identical pixels).
+
+**Determinism.** All draws are stateless: record `i` of a pass uses seed
+`(augment_seed, i)`, and the pass order is fixed by `shuffle_seed`. Augmented batches are
+byte-identical across builds (tested on fixtures and smoke-checked on real shards).
+Augmentation is refused on any split but `wv_train_quality`, and without a seed.
+
+Invalidates: nothing (no model has trained).
