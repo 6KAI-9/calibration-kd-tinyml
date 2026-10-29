@@ -7,11 +7,11 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 3 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
+**P1 — Baseline.** In progress — 4 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Next action:** 1.3b end-to-end determinism against the real loader (byte-identical
-augmented batches across processes, §13.2), then 1.4 `src/models/student.py`.
+**Next action:** 1.4 `src/models/student.py` — MobileNetV1 ×0.25 @ 96×96. Its test must
+also close §13.2's "byte-identical initial weights" half (1.3b covered the batch half).
 Load TDD first.
 **Open for P2 (before 2.6), from the augmentation ADR:** cached teacher logits are per image,
 not per crop — accept and document the KD view mismatch, or cache K fixed crops per image.
@@ -73,7 +73,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  ███░░░░░░░  3/11 tasks
+P1  ████░░░░░░  4/11 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -167,9 +167,10 @@ as they are discovered.
 - [x] 1.3 `scripts/dump_batch.py` → `artifacts/batch_s42.npz`, `test_pixel_range` — real
       loader + augmentation at seed 42, student res from config, range guard raises on
       any pixel outside [-1, 1] or non-finite; provenance in the npz (gitignored artifact)
-- [ ] 1.3b **End-to-end determinism against the real loader** — byte-identical augmented
-      batches at a fixed seed, not just weights (§13.2). P0's check covers GPU kernels only;
-      `tf.data` shuffle, interleave and the §6.2 crop/flip are unverified until this passes.
+- [x] 1.3b **End-to-end determinism against the real loader** — byte-identical augmented
+      batches at a fixed seed (§13.2): `scripts/verify_pipeline_determinism.py`, 30 batches
+      of 64 (crosses a shard boundary) hashed in two fresh processes differing in TF /
+      `tf.data` thread pools and `PYTHONHASHSEED`; in `make determinism` and `make ci`.
 - [ ] 1.4 `src/models/student.py` — MobileNetV1 ×0.25, 96×96
 - [ ] 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters
 - [ ] 1.6 FP32 baseline trained to convergence on `train_quality`

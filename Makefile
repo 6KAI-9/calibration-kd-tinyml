@@ -22,9 +22,11 @@ audit-subgroups:
 	$(ENV) python scripts/audit_subgroups.py --split validation
 	$(ENV) python scripts/audit_subgroups.py --split test
 
-## Fixed seed => bit-identical weights (§0.4).
+## Fixed seed => bit-identical weights (§0.4) and byte-identical augmented batches
+## across processes through the real loader (§13.2, task 1.3b).
 determinism:
 	$(ENV) python scripts/verify_determinism.py
+	$(ENV) python scripts/verify_pipeline_determinism.py
 
 ## Gate 0. §14's command (manifest, sealing, op support) plus the rest of §15's Gate 0
 ## table: subgroup audit, split arithmetic, determinism.
@@ -43,6 +45,7 @@ ci:
 		--cov=src/metrics --cov-branch --cov-report=term-missing --cov-fail-under=100
 	$(ENV) python scripts/check_unsourced_numbers.py
 	$(ENV) python scripts/verify_determinism.py
+	$(ENV) python scripts/verify_pipeline_determinism.py
 
 ## §12.7: no hand-typed metric in paper/ (no TF — safe during the dataset fetch).
 check-numbers:
