@@ -11,7 +11,7 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 **Next action — waiting on the user.** Remaining P0 tasks are blocked on human input:
 0.8 (hash lock) needs review of the DECISIONS.md 2026-10-29 test-column entry (unlabelled
-test record, restricted list); 0.14 (`make p0`) needs `make` in WSL (sudo) and 0.8 first.
+test record, restricted list); 0.14 (`make p0`) needs 0.8 first.
 P1 starts only after phase-0-green (§1, one phase per session). Manifest rebuilt
 2026-10-29 with all three splits.
 
@@ -26,8 +26,10 @@ train_quality parts 0–1 60). No fetch is running; the TF-during-download rule 
 **Data on disk (WSL):** `~/data/wake_vision_hf/data/*.parquet`, SHA-256-verified per shard
 against the Hugging Face LFS ids. Frame and link cap: DECISIONS.md "CORRECTION" entry.
 
-**Blocked on:** nothing for 0.6–0.13. Gate 0 (`make p0`) needs `make` in WSL:
-`wsl -d Ubuntu -- sudo apt-get install -y make` (needs the user's sudo password).
+**Blocked on:** the user's review for 0.8 (see Next action). `make` is installed in WSL
+(`/usr/bin/make`, checked 2026-10-29). Dry run of the `p0` recipe's commands at `8ff2eaa`:
+pytest set + `verify_determinism.py` both exit 0 — **not** a gate run; Gate 0 still lacks
+`test_manifest_hash` (§13.1 row 2), which 0.8 adds.
 
 **Environment rule:** never run TensorFlow while the dataset fetch runs — serialise them
 (WSL capped at 8 GB RAM / 8 GB swap, DECISIONS.md).
