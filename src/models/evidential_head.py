@@ -41,7 +41,11 @@ class DirichletExpectation(keras.layers.Layer):
 
 
 def attach_head(
-    inputs: Any, features: Any, num_classes: int, variant: str
+    inputs: Any,
+    features: Any,
+    num_classes: int,
+    variant: str,
+    seed: int | None = None,
 ) -> keras.Model:
     """Build ``inputs -> features -> evidential head`` as a Keras model.
 
@@ -49,14 +53,19 @@ def attach_head(
     head-only model); a spatial feature map is global-average-pooled first. The model
     outputs expected probabilities for ``full_int8`` and raw ReLU evidence for
     ``boundary_int8``. Layer names ``evidence_logits`` / ``evidence`` are shared by both
-    variants so weights can be moved between them.
+    variants so weights can be moved between them. ``seed`` fixes the dense kernel's
+    initial draw (default: Keras's global RNG).
     """
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {VARIANTS}, got {variant!r}")
     x = features
     if len(x.shape) > 2:
         x = keras.layers.GlobalAveragePooling2D(name="pool")(x)
-    logits = keras.layers.Dense(num_classes, name="evidence_logits")(x)
+    logits = keras.layers.Dense(
+        num_classes,
+        name="evidence_logits",
+        kernel_initializer=keras.initializers.GlorotUniform(seed=seed),
+    )(x)
     evidence = keras.layers.ReLU(name="evidence")(logits)
     output = (
         DirichletExpectation(name="expected_probability")(evidence)

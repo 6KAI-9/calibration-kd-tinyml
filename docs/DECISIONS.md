@@ -687,3 +687,45 @@ byte-identical across builds (tested on fixtures and smoke-checked on real shard
 Augmentation is refused on any split but `wv_train_quality`, and without a seed.
 
 Invalidates: nothing (no model has trained).
+
+---
+
+## 2026-10-29 — Student (task 1.4): a port of the MLPerf VWW reference, as it actually trained
+
+**Source.** `mlcommons/tiny` `benchmark/training/visual_wake_words/vww_model.py` at commit
+`4addd0f` (Gate 1 is anchored on this model, §15). Ported layer for layer into
+`src/models/student.py`: 3×3/2 stem conv with 8 filters, 13 depthwise-separable blocks with
+pointwise widths 16, 32, 32, 64, 64, 128 ×6, 256, 256 and depthwise strides as in the source,
+BatchNorm + **plain ReLU** after every conv (the source's own comment: "Keras uses ReLU6
+instead of pure ReLU" — the reference does not), conv biases kept, 96×96×3 input, final
+3×3×256 map. `tests/test_student.py` checks every one of these, and the parameter count
+against a hand-derived count from the same spec.
+
+**Depthwise kernels: matched to what the reference actually trained, not what its code
+reads as.** The reference passes `kernel_initializer='he_normal'` and
+`kernel_regularizer=l2(1e-4)` to `DepthwiseConv2D`. In tf-keras, `DepthwiseConv` forwards
+those kwargs to the `Conv` base but builds the depthwise kernel from
+`depthwise_initializer` (default `glorot_uniform`) and `depthwise_regularizer` (default
+`None`) — read from `keras-team/tf-keras`
+`tf_keras/layers/convolutional/base_depthwise_conv.py`, not from memory. So the reference's
+depthwise kernels were Glorot-uniform with **no** L2. The port reproduces that; regular conv
+kernels get `he_normal` + L2 1e-4 as written. Copying the reference's code literally into
+Keras 3 would have silently changed its regularisation.
+
+**Head.** Both heads pool with `GlobalAveragePooling2D` — numerically identical to the
+reference's full-map `AveragePooling2D` + `Flatten`, and the same pooling the P0 evidential
+head (`attach_head`) uses, so every cell differs only after the pool. Softmax head:
+`Dense(2)` named `logits` (linear; kept addressable for KD at P2) + `Softmax`, as in the
+reference. Evidential head: the P0 Dirichlet head in either export variant. `attach_head`
+gained an optional `seed` for its dense kernel; existing behaviour unchanged without it.
+
+**Initial weights are a pure function of the seed** (§13.2 "byte-identical initial
+weights"): each initializer gets its own seed from `numpy.random.SeedSequence(seed)`, so
+global Keras/NumPy RNG state cannot leak into a build, and no two layers share a draw.
+Tested: same seed after perturbing global RNG ⇒ byte-identical weights; different seed ⇒
+different; same seed ⇒ identical backbone weights under either head.
+
+Not yet checked: INT8 conversion of *this* student (P0 0.13 used `keras.applications`
+MobileNet) — task 1.8 converts and measures it.
+
+Invalidates: nothing (no model has trained).

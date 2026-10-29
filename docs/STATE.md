@@ -7,11 +7,13 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 4 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
+**P1 — Baseline.** In progress — 5 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Next action:** 1.4 `src/models/student.py` — MobileNetV1 ×0.25 @ 96×96. Its test must
-also close §13.2's "byte-identical initial weights" half (1.3b covered the batch half).
+**Next action:** 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters. The
+reference's training recipe (Adam, 20/10/20 epochs at 1e-3/5e-4/2.5e-4, batch 32, from
+`train_vww.py`) is the starting point to put in the config; per-epoch reshuffle uses
+seed + epoch for both `shuffle_seed` and `augment_seed`.
 Load TDD first.
 **Open for P2 (before 2.6), from the augmentation ADR:** cached teacher logits are per image,
 not per crop — accept and document the KD view mismatch, or cache K fixed crops per image.
@@ -73,7 +75,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  ████░░░░░░  4/11 tasks
+P1  █████░░░░░  5/11 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -171,7 +173,9 @@ as they are discovered.
       batches at a fixed seed (§13.2): `scripts/verify_pipeline_determinism.py`, 30 batches
       of 64 (crosses a shard boundary) hashed in two fresh processes differing in TF /
       `tf.data` thread pools and `PYTHONHASHSEED`; in `make determinism` and `make ci`.
-- [ ] 1.4 `src/models/student.py` — MobileNetV1 ×0.25, 96×96
+- [x] 1.4 `src/models/student.py` — MobileNetV1 ×0.25, 96×96 — port of the MLPerf VWW
+      reference as it actually trained (depthwise kernels glorot, no L2); param count
+      matches a hand-derived count; seeded initial weights byte-identical (§13.2)
 - [ ] 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters
 - [ ] 1.6 FP32 baseline trained to convergence on `train_quality`
 - [ ] 1.7 `src/quant/export.py` + `rep_dataset.py` — clean rep, 300 samples
