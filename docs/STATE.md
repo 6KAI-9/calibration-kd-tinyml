@@ -16,8 +16,9 @@ the config (DECISIONS.md 2026-10-29 roadmap amendments). Per-epoch reshuffle: se
 write and unit-test 1.5 against fixtures only until it finishes.
 **In flight:** 1.8b download — COCO2014 `val2014.zip` + annotations (≈6.9 GB) to
 `~/data/coco2014/`, started 2026-10-29; verify minival ⊂ val2014 once annotations land.
-**Flag:** MLPerf's ~86% anchor may not be on minival (reference trains on a Silicon Labs
-pre-built set with a 10% holdout); Gate 1 follows the source paper's minival.
+**Gate 1 = sanity gate, floor only** (DECISIONS.md 2026-10-29, Gate 1 anchor): no minival
+reference figure exists and the MLPerf checkpoint trained on COCO2014 val. Before Gate 1:
+Flickr-id overlap between the training frame and minival → exclude from minival, report N.
 Load TDD first.
 **Open for P2 (before 2.6), from the augmentation ADR:** cached teacher logits are per image,
 not per crop — accept and document the KD view mismatch, or cache K fixed crops per image.
@@ -189,7 +190,8 @@ as they are discovered.
 - [ ] 1.7 `src/quant/export.py` + `rep_dataset.py` — clean rep, 300 samples
 - [ ] 1.8 INT8 PTQ, size and arena measured, `test_model_size`
 - [ ] 1.8b VWW test set: COCO2014 minival ids + the 0.5%-area person rule (arXiv:1906.05721,
-      `tensorflow/models@feec308`) — download in flight, then build + manifest
+      `tensorflow/models@feec308`) — download in flight, then build + manifest; check
+      minival ⊂ val2014; exclude Flickr-id overlap with the training frame, report count
 - [ ] 1.9 Evaluated on **VWW test** (gated) and **Wake Vision test** (recorded)
 - [ ] 1.10 Gate 1 run, exit 0, tagged `phase-1-green`
 

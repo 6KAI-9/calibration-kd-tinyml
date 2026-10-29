@@ -787,3 +787,48 @@ categorical cross-entropy, three stages of 20 / 10 / 20 epochs at learning rates
 Revisit only through Gate 1's loop-backs.
 
 Invalidates: nothing (no model has trained).
+
+---
+
+## 2026-10-29 — Gate 1 is a pipeline sanity gate on minival; the MLPerf figure is not an anchor (user)
+
+**Decision (user).** Gate 1 is a pipeline sanity gate, not a reproduction claim. The 80.0%
+FP32 floor stays, on VWW minival. "~86% expected" and the 84% band are dropped as targets:
+the anchor figure comes from a different test set, training set and labelling rule, so it
+was only ever a sanity band. Better anchor, in order: (1) a MobileNetV1 ×0.25 @ 96 minival
+number in the VWW paper; (2) the published MLPerf checkpoint scored on minival by our own
+code, only if its training set provably excluded the minival ids; (3) otherwise floor only,
+and the Gate 1 report says plainly that the anchor's test set differs.
+
+**Outcome of the search (2026-10-29), from primary sources:**
+1. **VWW paper (arXiv:1906.05721, HTML):** no per-model numeric VWW result. VWW accuracies
+   appear only as points in Figure 3 (no printed values) and as ranges in the text ("greater
+   than 85% for the three models"). The only numeric MobileNetV1 ×0.25 @ 96 figure is on
+   ImageNet. → no §21-quotable minival reference.
+2. **MLPerf reference checkpoint:** excluded — its training set is shown to *include*
+   minival-candidate images. `mlcommons/tiny`'s `download_and_train_vww.sh` trains on the
+   Silicon Labs `vw_coco2014_96` set; `SiliconLabs/platform_ml_models`
+   `eembc/Person_detection/buildPersonDetectionDatabase.py` (commit `4dc69a0`) builds it
+   from **all of `train2014` and all of `val2014`** ("Training and validation sets
+   combined", README), and the reference holds out a random 10% for validation. Minival ids
+   come from COCO2014 val (subset check pending on the downloaded annotations), so the
+   checkpoint has very likely trained on minival images. Its labelling also differs: a
+   person **bounding-box** area > **2.5%** of the image (not segmentation area > 0.5%), and
+   images whose only persons fall under the threshold are **dropped**, not labelled
+   no-person. Its README reports 85.4% FP32 / 85.0% INT8 — on that random 10% holdout.
+3. **→ Floor only.** Gate 1 passes on FP32 VWW-minival accuracy ≥ 80.0%, INT8 drop < 1.5%
+   absolute, size ≤ 325 KB; the Gate 1 report states that no reference number exists on
+   this test set and that the MLPerf/Silicon Labs figures are on a different set, training
+   data and labelling rule.
+
+**Flickr overlap check before Gate 1 (user).** Wake Vision filenames are Flickr photo ids
+and COCO image records carry Flickr URLs. The training frame's ids are intersected with the
+minival ids; any overlapping images are **excluded from minival evaluation** and the count
+reported. Implemented with 1.8b's minival build.
+
+**Müller, Kornblith & Hinton — verified (user, 2026-10-29)** against the arXiv abstract
+(arXiv:1906.02629): "if a teacher network is trained with label smoothing, knowledge
+distillation into a student network is much less effective." Supersedes the "verify before
+it enters `paper/`" note in the amendments entry.
+
+Invalidates: nothing (no model has been evaluated).

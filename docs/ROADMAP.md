@@ -715,10 +715,17 @@ drop the variant.
 exceeds 0.5% of the image area — the source paper's definition (arXiv:1906.05721; build
 rule and ids from `tensorflow/models`, DECISIONS.md 2026-10-29 roadmap amendments, item 4). Built by task 1.8b.
 
+**Gate 1 is a pipeline sanity gate, not a reproduction claim** (DECISIONS.md 2026-10-29,
+Gate 1 anchor). No published MobileNetV1 ×0.25 @ 96 number exists on minival: the VWW paper
+plots but does not tabulate it, and the MLPerf reference was trained on a set that includes
+COCO2014 val, with a different labelling rule. The floor is the only threshold; the Gate 1
+report says plainly that the reference figures are on a different test set. Images whose
+Flickr ids also appear in the training frame are excluded from minival, with the count
+reported.
+
 | Check | Pass |
 | --- | --- |
-| Hard floor | FP32 VWW test ≥ **80.0%** (MLPerf Tiny closed-division target). Below this the pipeline is broken, not underperforming. |
-| Expected band | FP32 VWW test ≥ **84%**, ~86% expected |
+| Hard floor | FP32 VWW test (minival, after Flickr-overlap exclusion) ≥ **80.0%** (MLPerf Tiny closed-division target). Below this the pipeline is broken, not underperforming. |
 | INT8 drop | < 1.5% absolute vs FP32 |
 | Size | ≤ **325 KB** |
 | Wake Vision test | **Recorded, not gated** — no published V1 ×0.25 number exists |
@@ -896,10 +903,16 @@ split's one unlabelled record is excluded at evaluation time: test N = 55,762.
 | Reference model | MobileNetV1 ×0.25, 96×96×3, 2 classes |
 | TFLite size | 325 KB (v0.5) |
 | Quality target | 80.0% Top-1, closed division |
-| Reference achieves | ~86% |
+| Reference achieves | ~86% — **not on minival, not an anchor** (see note) |
 
 Sources: Wake Vision arXiv:2405.00892 · TFDS `wake_vision` catalog · MLPerf Tiny
 arXiv:2106.07597.
+
+**Note (2026-10-29).** The MLPerf reference trains on the Silicon Labs `vw_coco2014_96` set
+(all of COCO2014 train + val; person bbox > 2.5%, sub-threshold images dropped) and reports
+accuracy on a random 10% holdout of it. That is a different test set, training set and
+labelling rule from VWW minival, so it is a sanity band only, never a Gate 1 target
+(DECISIONS.md 2026-10-29, Gate 1 anchor).
 
 **Do not use:** a "83.5–85.4%" V1 ×0.25 band · a 293.8 KB model size · any V1 ×0.25 result
 on Wake Vision. The circulating 84.9% / 88.6% figures are **MobileNetV2 ×0.25** (§2.3).
