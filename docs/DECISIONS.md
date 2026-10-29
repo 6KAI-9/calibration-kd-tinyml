@@ -517,3 +517,37 @@ the line. Whether "~1,000" should still treat it as restricted is flagged for th
 unlabelled record; confirm or widen the restricted list.
 
 Invalidates: nothing (no evaluation has run).
+
+---
+
+## 2026-10-29 — Frame check (0.7b): no ordering artefact within parts 0–1; two limits
+
+**Check.** `scripts/frame_check.py` → `artifacts/frame_check.json` (git SHA and manifest
+SHA-256 inside; `artifacts/` is gitignored — regenerate with `python scripts/frame_check.py`,
+deterministic at its fixed seed). For each binary label the frame carries (`person`, `depiction`), the
+chi-square statistic of the label × shard table across the 60 frame shards, with a seeded
+Monte Carlo p-value (binomial null at the pooled rate, same shard sizes). Pass criterion
+**α = 0.01 per label, declared in `tests/test_frame_check.py` before the real frame was
+run.** Both labels pass with wide margin; values in the artifact. The frame is internally
+homogeneous: no sign of a mirror sorted by label within parts 0–1.
+
+**Limit 1 — the subgroup-tag half of 0.7b cannot be done.** `train_quality` carries **no**
+fine-grained subgroup tags: all 16 gender / age / distance / lighting / depiction-type flags
+are the -1 sentinel on every frame record (`tag_availability` in the artifact; pinned by
+`test_frame_carries_no_fine_grained_subgroup_tags`). The release tags subgroups on
+validation and test only. Subgroup-tag rates of the frame against validation are therefore
+not comparable, and no subgroup check of the training data is possible from this mirror.
+
+**Limit 2 — homogeneity within the slice is not representativeness of the split.** The test
+detects drift *inside* parts 0–1. A mirror ordered in coarse blocks (e.g. by source) could
+put a homogeneous but atypical block in parts 0–1, and nothing short of fetching other parts
+can rule that out. One signal is recorded, not interpreted: the frame's binary `depiction`
+rate is higher than validation's (both in the artifact). It may reflect the splits' different
+label quality (§6.1 label-error column: 6.8% vs 2.2%) or an atypical slice; this check
+cannot tell which.
+
+**For the user (not blocking P0):** whether Limit 2 matters enough to sample a shard or two
+from other parts before P1 trains (~0.5 GB each at the link cap) is a §5.2-adjacent call
+and is not made here.
+
+Invalidates: nothing (no training has run).

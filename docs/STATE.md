@@ -7,11 +7,13 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** In progress — 14 of 17 tasks done.
+**P0 — Scaffolding, split lock, op support.** In progress — 15 of 17 tasks done.
 
-**Next action:** 0.7b frame check. 0.8 (hash lock) waits on the user reviewing the
-DECISIONS.md 2026-10-29 test-column entry (unlabelled test record, restricted list).
-Manifest rebuilt 2026-10-29 with all three splits.
+**Next action — waiting on the user.** Remaining P0 tasks are blocked on human input:
+0.8 (hash lock) needs review of the DECISIONS.md 2026-10-29 test-column entry (unlabelled
+test record, restricted list); 0.14 (`make p0`) needs `make` in WSL (sudo) and 0.8 first.
+P1 starts only after phase-0-green (§1, one phase per session). Manifest rebuilt
+2026-10-29 with all three splits.
 
 **Fetch:** `bash scripts/fetch_shards.sh` from the repo root in WSL (resumable, SHA-verified,
 re-run safe; never two copies at once). Rate log: `bash scripts/log_fetch_rate.sh`.
@@ -59,7 +61,7 @@ agent must not decide that one alone (§17).
 ## Sequence position
 
 ```
-P0  ████████░░  14/17 tasks
+P0  █████████░  15/17 tasks
 P1  ░░░░░░░░░░  blocked by P0
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
@@ -119,8 +121,11 @@ as they are discovered.
       with shard list + checksums in the provenance block — rebuilt from all 103 shards,
       `tests/test_manifest_splits.py` green (split sizes vs §6.1/§5.2, provenance == shard
       list). **Not hash-locked** (user, subgroup ADR) — locking is 0.8.
-- [ ] 0.7b Frame check: person fraction and subgroup-tag rates of `train_quality` parts 0–1
+- [x] 0.7b Frame check: person fraction and subgroup-tag rates of `train_quality` parts 0–1
       vs `validation`, to rule out an ordering artefact in the mirror (DECISIONS.md CORRECTION)
+      — `scripts/frame_check.py` → `artifacts/frame_check.json`; person + depiction homogeneous
+      across the 60 shards (α 0.01 pre-declared). Subgroup-tag half impossible: the frame has
+      no fine-grained tags. Two limits recorded for the user (DECISIONS.md 2026-10-29).
 - [ ] 0.8 SHA-256 computed and hardcoded into the schema
 - [x] 0.9 `src/data/sealing.py` + `test_sealing_raises`
 - [x] 0.10 `scripts/audit_subgroups.py` → counts reproduce ROADMAP §21 exactly — both
