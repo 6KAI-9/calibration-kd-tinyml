@@ -7,7 +7,7 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** In progress — 10 of 17 tasks done.
+**P0 — Scaffolding, split lock, op support.** In progress — 12 of 17 tasks done.
 
 **Next action:** 0.7 — `scripts/build_manifest.py` against the parquet-shard layout, **not** a
 TFDS layout, once `validation` + `test` finish downloading (0.6b). The data-free tasks 0.9,
@@ -18,8 +18,8 @@ re-run safe; never two copies at once). Rate log: `bash scripts/log_fetch_rate.s
 Drop-hardened: stall abort (<1 KB/s for 60 s), partials kept on INCOMPLETE, oversized or
 bad-checksum files deleted (3 BAD verdicts → GAVE UP), retry passes over failures only,
 outer rounds every 300 s until clean, timestamped outcomes (`tests/test_fetch_shards.py`).
-On disk when stopped 2026-10-29: test 32/32 + validation 11/11 verified; train_quality
-part_0 17/30 verified, shard 00017 partial.
+**Fetch complete 2026-10-29 13:34 UTC:** all 103 shards verified (validation 11, test 32,
+train_quality parts 0–1 60). No fetch is running; the TF-during-download rule is inactive.
 
 **Data on disk (WSL):** `~/data/wake_vision_hf/data/*.parquet`, SHA-256-verified per shard
 against the Hugging Face LFS ids. Frame and link cap: DECISIONS.md "CORRECTION" entry.
@@ -59,7 +59,7 @@ agent must not decide that one alone (§17).
 ## Sequence position
 
 ```
-P0  ██████░░░░  10/17 tasks
+P0  ███████░░░  12/17 tasks
 P1  ░░░░░░░░░░  blocked by P0
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
@@ -110,10 +110,11 @@ as they are discovered.
 - [x] 0.4 `scripts/verify_determinism.py` written, fails, then passes — `6d59ba9`
 - [x] 0.5 Environment recorded in §0 above
 - [x] 0.6 `configs/experiment_schema.yaml` — full schema per ROADMAP §8.2, every key present
-- [ ] 0.6b Fetch `validation` + `test` parquet shards from Hugging Face (§6.0) — 43 shards,
-      19.67 GiB, in progress
-- [ ] 0.6c Fetch `train_quality` parts 0–1 (60 shards, 27.89 GiB) in the background — queued
-      to start after 0.6b verifies clean; do not wait on them
+- [x] 0.6b Fetch `validation` + `test` parquet shards from Hugging Face (§6.0) — 43 shards,
+      19.67 GiB — size + SHA-256 verified per shard
+- [x] 0.6c Fetch `train_quality` parts 0–1 (60 shards, 27.89 GiB) — `~/data/fetch.log`
+      2026-10-29 13:34:14 +0000 `=== finished: every shard verified`; 103/103 shards of
+      `hf_shards_v1.tsv` on disk at listed size
 - [ ] 0.7 `scripts/build_manifest.py` → `manifests/splits_v1.json`, parquet-shard layout,
       *Partial:* builder + tests green; provisional validation-only manifest built. Rebuild
       with test + train_quality when shards land. **Not hash-locked** (user, subgroup ADR).
