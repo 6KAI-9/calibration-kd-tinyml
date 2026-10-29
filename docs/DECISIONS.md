@@ -605,3 +605,35 @@ depiction cells move the same way vs the paper on test as on validation) and
 validation's) pass.
 
 **Consequence.** Both conditions of decision 5 hold: 0.8 locks the manifest hash.
+
+---
+
+## 2026-10-29 — Loader (task 1.1): preprocessing and read-order choices
+
+§6.2 fixes resolution, normalization, channel order and the augmentation set; it does not
+fix the following, so they are recorded here before any model trains.
+
+- **Resize: direct to `r × r`, bilinear, antialiased** (`tf.image.resize`, `antialias=True`).
+  No aspect-preserving crop or pad in the base preprocessing — the §6.2 random resized crop
+  (task 1.2) is the only geometric transform on the training path. Antialiasing matters
+  here because source images are far larger than 96 × 96; without it a bilinear downsample
+  aliases. Revisit before 1.6 only if Gate 1 loops back on preprocessing (§15).
+- **Output clipped to `[-1, 1]`.** The antialias filter has non-negative weights summing to
+  1, so the exact result lies in `[0, 255]`; float32 rounding lands ~1e-7 outside the bound
+  (reproduced in `test_preprocess_never_leaves_minus_one_one`). The clip removes rounding
+  error only; it cannot hide a real range bug, which would be orders of magnitude larger.
+- **Decode: `decode_image(channels=3)`** — the release stores PNG; grayscale is expanded and
+  alpha dropped, both to RGB.
+- **Read order: two-level seeded permutation** (shard order, then rows within each shard),
+  drawn from `numpy.random.default_rng(shuffle_seed)` before `tf.data` sees a record. The
+  order therefore depends on the seed alone, not on `tf.data` threading, and each shard is
+  read once per pass (~0.5 GB in memory at a time). A two-level shuffle mixes less than a
+  global one; it is adequate here because the frame check (0.7b) found label rates
+  homogeneous across shards. `map` runs with `deterministic=True`. Per-epoch reshuffling is
+  `train.py`'s job (seed + epoch), task 1.5.
+- **Labels and sealing** follow the 2026-10-29 user decisions: the training path rejects any
+  `person` label outside {0, 1}; `drop_unlabelled` exists only for sealed splits (which the
+  train path cannot request), drops the -1 record with a logged count, and still rejects any
+  other value. The manifest's SHA-256 is checked against the locked hash on every load.
+
+Invalidates: nothing (no model has trained).

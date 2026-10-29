@@ -7,13 +7,15 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** **GREEN** — 17 of 17 tasks, tagged `phase-0-green` at `28e7d5b`.
+**P1 — Baseline.** In progress — 1 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
+at `28e7d5b`.
 
-**Next action:** P1 task 1.1 `src/data/loader.py` — in a **new session** (§1, one phase per
-session). Load TDD first. Follow-up for 1.1's neighbourhood, not P0: `frame_check.shard_homogeneity`
-raises a bare ZeroDivisionError if every label is the -1 sentinel (phase-end review, minor).
-**Manifest hash-locked 2026-10-29** (user-approved; both conditions held, DECISIONS.md):
-`manifests/splits_v1.json` must never change again.
+**Next action:** 1.2 `src/data/augment.py` — random horizontal flip + random resized crop,
+nothing else (§6.2), seeded. Then 1.3 `dump_batch.py` / `test_pixel_range`, and 1.3b
+end-to-end determinism against the real loader. Load TDD first.
+**Manifest hash-locked 2026-10-29:** `manifests/splits_v1.json` must never change again.
+Follow-up (minor, phase-end review): `frame_check.shard_homogeneity` raises a bare
+ZeroDivisionError if every label is the -1 sentinel.
 
 **Carried into P1 (user decisions, DECISIONS.md 2026-10-29):** task 1.1's loader rejects any
 `person` label not in {0, 1}; the one unlabelled test record stays in the manifest and is
@@ -69,7 +71,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  ░░░░░░░░░░  next
+P1  █░░░░░░░░░  1/11 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -152,7 +154,10 @@ as they are discovered.
 
 ## Task checkboxes — P1
 
-- [ ] 1.1 `src/data/loader.py` — manifest-only, no globbing
+- [x] 1.1 `src/data/loader.py` — manifest-only, no globbing — `tests/test_loader.py`:
+      hash-checked manifest, {0,1} labels enforced, -1 test record filtered only at
+      evaluation (N = 55,762, logged), sealed splits raise from train path, 96/224
+      preprocessing byte-deterministic, seeded two-level order (DECISIONS.md loader entry)
 - [ ] 1.2 `src/data/augment.py` — flip + random resized crop, nothing else
 - [ ] 1.3 `scripts/dump_batch.py` → `artifacts/batch_s42.npz`, `test_pixel_range`
 - [ ] 1.3b **End-to-end determinism against the real loader** — byte-identical augmented
