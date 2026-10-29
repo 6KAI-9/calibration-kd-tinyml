@@ -646,11 +646,22 @@ dominant nondeterminism source here is `tf.data`: shuffle buffers, parallel inte
 the §6.2 random crop and flip. P1 task 1.3b re-runs determinism end to end against the real
 loader and asserts **byte-identical augmented batches**, not just weights (§13.2). A seeded
 model with an unseeded input pipeline is a passing test and an irreproducible project.
+
+**Risk-first spikes (DECISIONS.md 2026-10-29 roadmap amendments).** After 1.6's softmax baseline: **1.6b** — the evidential
+student on hard labels only (no KD), same pipeline, one seed; report accuracy, ECE, S̄ and
+collapse counts. **1.6c** — a throwaway end-to-end spike on a 20k-image subset, one seed,
+few epochs, two quick teachers (CE, focal), KD, ECE: diagnostic only, never reported; does
+the teacher axis show any signal before the full grid? Neither changes Gate 1.
+**1.8b** — build the VWW test set (COCO2014 minival + the VWW labelling rule, §15 Gate 1).
 **Gate command:** `make p1-gate`
 
 ### P2 — Teachers and softmax KD
-Teacher A (CE). Teacher B (focal / label smoothing), **checkpoint selected on validation
-adaptive-ECE**, subject to accuracy within 1.0% of Teacher A. Logit cache. C1 and C3 trained.
+Teacher A (CE). Teacher B (**focal loss**), **checkpoint selected on validation
+adaptive-ECE**, subject to accuracy within 1.0% of Teacher A. Label smoothing is out of the
+main grid — label-smoothed teachers distil worse (Müller, Kornblith & Hinton, NeurIPS 2019),
+confounding "better calibrated" with "worse teacher"; at most an ablation. Logit cache.
+**τ and λ_kd are chosen once, on C1, by validation NLL (never ECE), and held fixed across
+all four cells** (DECISIONS.md 2026-10-29 roadmap amendments). C1 and C3 trained.
 **Gate command:** `make p2-gate`
 
 ### P3 — Evidential head, metrics engine, trained range check
@@ -700,6 +711,10 @@ drop the variant.
 
 ### Gate 1 — P1, defined on VWW test
 
+**VWW test** = the COCO2014 minival image ids (~8k), labelled *person* iff a person box
+exceeds 0.5% of the image area — the source paper's definition (arXiv:1906.05721; build
+rule and ids from `tensorflow/models`, DECISIONS.md 2026-10-29 roadmap amendments, item 4). Built by task 1.8b.
+
 | Check | Pass |
 | --- | --- |
 | Hard floor | FP32 VWW test ≥ **80.0%** (MLPerf Tiny closed-division target). Below this the pipeline is broken, not underperforming. |
@@ -723,7 +738,7 @@ drop the variant.
 | KD works | C1 and C3 beat the P1 baseline |
 | Cache integrity | `test_logit_cache` passes |
 
-**Loop-back.** Teacher B not better calibrated → sweep γ ∈ {1,2,3} or ε ∈ {0.05,0.1},
+**Loop-back.** Teacher B not better calibrated → sweep focal γ ∈ {1,2,3},
 **re-select strictly on ECE**, re-cache. Selecting Teacher B on accuracy by habit destroys
 the horizontal axis of the grid and is the single easiest mistake in this project.
 Indistinguishable after a full sweep → §17 stop-and-ask.
@@ -737,7 +752,9 @@ Indistinguishable after a full sweep → §17 stop-and-ask.
 | Quant diagnostic | ΔECE between head variants logged to `results/` |
 
 **Loop-back.** Collapse → β_t = 0 for 5 epochs, linear ramp to 0.2 over 15. KD fighting EDL →
-sweep λ_kd ∈ {0.3,0.5,0.7}. **Never fix this by switching to feature-level KD** (§9.4).
+**λ_kd is not re-tuned per cell** (it is fixed across all four, chosen on C1); if collapse
+persists after the annealing loop-back, §17 stop-and-ask. **Never fix this by switching to
+feature-level KD** (§9.4).
 
 ### Gate 4 — P5
 
@@ -755,7 +772,7 @@ sweep λ_kd ∈ {0.3,0.5,0.7}. **Never fix this by switching to feature-level KD
 Strictly in this order. Do not improvise a different one.
 
 1. Interactive web demo — **cut first, not a paper dependency**
-2. Secondary τ / λ ablations
+2. Ablations outside the grid: τ-sensitivity, label-smoothed Teacher B
 3. Age sub-axis, if P0's audit flags it unusable
 4. Cells C2 and C3, collapsing to C1 vs C4
 5. Seeds — **last resort, below 3 the paper has no claim**
@@ -777,6 +794,15 @@ Halt and raise with Kaustav. Do not work around these.
 - A reference figure in §21 does not reproduce from its cited source
 - **Any result that looks too good.** A large ECE improvement at no accuracy cost is more
   likely a leak between train and eval than a finding.
+- τ or λ_kd would need tuning per cell (they are fixed across all four, §14 P2)
+
+**Decision authority (DECISIONS.md 2026-10-29 roadmap amendments).** Conventions that do not change what is measured —
+metric forms, tie-breaks, formatting, tooling — the agent decides, writes the ADR and flags
+it in its summary, without stopping. Stop and ask only for the items above or anything that
+changes the research question.
+
+**Infrastructure freeze.** No new harness, schema or test-tooling features unless the next
+training run needs them.
 
 ---
 

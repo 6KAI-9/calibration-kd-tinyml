@@ -729,3 +729,61 @@ Not yet checked: INT8 conversion of *this* student (P0 0.13 used `keras.applicat
 MobileNet) — task 1.8 converts and measures it.
 
 Invalidates: nothing (no model has trained).
+
+---
+
+## 2026-10-29 — Roadmap amendments (user): spikes, KD selection, Teacher B, VWW test, authority, freeze
+
+1. **Risk-first spikes.** After 1.6's softmax baseline: **1.6b** trains the evidential
+   student on hard labels only (no KD), same pipeline, one seed, reporting accuracy, ECE,
+   S̄ and collapse counts. **1.6c** is a throwaway end-to-end spike on a 20k-image subset of
+   the frame, one seed, few epochs, two quick teachers (CE, focal), KD, ECE — diagnostic
+   only, **never reported**; it tests whether the teacher axis shows any signal before the
+   full grid. Gate 1 is unchanged. The 20k subset is a spike convenience, not the §5.2
+   training-subsample decision, which stays deferred and the user's (§17).
+2. **KD hyperparameters chosen once.** τ and λ_kd are selected **once, on C1, by validation
+   NLL (never ECE)**, and held fixed across all four cells. Per-cell tuning confounds the
+   teacher axis with temperature, and temperature is itself a calibration operation.
+   τ-sensitivity becomes a separate ablation (§16 item 2). Task 2.8 changes accordingly.
+3. **Teacher B is focal loss.** Label smoothing leaves the main grid: per the user, Müller,
+   Kornblith & Hinton (NeurIPS 2019, "When does label smoothing help?") show label-smoothed
+   teachers distil much less effectively, which would confound "better calibrated" with
+   "worse teacher". Cited in related work (verify against the primary source before it
+   enters `paper/`); label smoothing is at most an ablation. The schema keeps its
+   `label_smoothing` key for that ablation (no schema change, item 6).
+4. **Task 1.8b: VWW test set.** Defined by the source paper, read 2026-10-29 (Chowdhery et
+   al., arXiv:1906.05721, HTML version): images from COCO2014 train+val (~115k); label
+   *person* iff some person box has area > 0.5% of the image (`small_object_area_threshold
+   = 0.005`); **accuracy is evaluated on the COCO2014 minival image ids (~8k)**, training on
+   the rest. Labelling rule as implemented in `tensorflow/models`
+   `research/slim/datasets/download_and_convert_visualwakewords_lib.py` (`area / (h·w) >
+   threshold` on `category_id == person`); minival ids from
+   `research/object_detection/data/mscoco_minival_ids.txt`, both at commit `feec308`.
+   **Sized:** `val2014.zip` 6,645,013,297 B + `annotations_trainval2014.zip` 252,872,794 B
+   (HTTP Content-Length, 2026-10-29) ≈ 6.9 GB, ~1 h at the link cap; `train2014` is not
+   needed (VWW is never trained on). Download started 2026-10-29 to `~/data/coco2014/`,
+   annotations first so minival ⊂ val2014 can be checked before the large file finishes.
+   **Flag:** the MLPerf reference (`download_and_train_vww.sh`) does *not* build VWW from
+   COCO; it trains on a pre-built Silicon Labs `vw_coco2014_96.tar.gz` (currently HTTP 403)
+   with a 10% holdout, so the split behind §21's "~86%" may not be minival. Gate 1 follows
+   ROADMAP §5.2 / the source paper (minival); the anchor's own test set is unverified.
+5. **Decision authority.** Conventions that do not change what is measured (metric forms,
+   tie-breaks, formatting, tooling) — decide, write the ADR, flag it in the summary, do not
+   stop. Stop and ask only for §17 items or anything that changes the research question.
+6. **Infrastructure freeze.** No new harness, schema or test-tooling features unless the
+   next training run needs them.
+
+**Conflicts resolved under item 5, flagged:**
+- Gate 3's loop-back "KD fighting EDL → sweep λ_kd ∈ {0.3, 0.5, 0.7}" contradicted item 2.
+  Now: λ_kd is never re-tuned per cell; if collapse persists after the β annealing
+  loop-back, it is §17 stop-and-ask (it already was, as "persists after both loop-backs").
+- Gate 2's loop-back "sweep γ ∈ {1,2,3} or ε ∈ {0.05,0.1}" — ε is label smoothing, out by
+  item 3. Now γ only.
+
+**1.5 training recipe, decided under item 5 (a convention, not a measurement change):**
+the MLPerf reference's own recipe from `train_vww.py` at `4addd0f` — Adam, batch 32,
+categorical cross-entropy, three stages of 20 / 10 / 20 epochs at learning rates 1e-3 /
+5e-4 / 2.5e-4 — goes into the training config as the P1 baseline's starting point.
+Revisit only through Gate 1's loop-backs.
+
+Invalidates: nothing (no model has trained).

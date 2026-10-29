@@ -52,6 +52,9 @@ architecture.
   severs the output distribution from the transfer path, and that is where calibration
   lives. Substituting it to fix instability requires an ADR.
 - **All four grid cells are distilled.** There is no non-KD arm.
+- **Teacher B is focal loss.** Label smoothing is out of the grid (at most an ablation).
+- **τ and λ_kd are chosen once, on C1, by validation NLL (never ECE)**, then fixed across
+  all four cells. Per-cell tuning confounds the teacher axis with temperature.
 - **No pre-declared target.** No ">90% accuracy", no ">2 point ECE gain". A negative result
   is a result (§19.4).
 - Say "**calibration transfer means transferring the teacher's sharpness profile**," never
@@ -131,6 +134,12 @@ describe where you are, it's wrong.
   carries cell, seed, precision, rep source, manifest SHA, **git commit SHA**, TF version.
   A result without a commit SHA is not a result.
 - `ruff` lint+format. `mypy --strict` on `src/metrics/` and `src/losses/` only.
+
+## Decision authority and freeze (ROADMAP.md §17)
+
+Conventions that don't change what is measured (metric forms, tie-breaks, formatting,
+tooling): decide, write the ADR, flag it in the summary — don't stop. No new harness,
+schema or test-tooling features unless the next training run needs them.
 
 ## Stop and ask (ROADMAP.md §17)
 

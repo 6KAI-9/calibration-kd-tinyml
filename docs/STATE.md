@@ -7,13 +7,17 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 5 of 11 tasks done. P0 **GREEN**, tagged `phase-0-green`
+**P1 — Baseline.** In progress — 5 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Next action:** 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters. The
-reference's training recipe (Adam, 20/10/20 epochs at 1e-3/5e-4/2.5e-4, batch 32, from
-`train_vww.py`) is the starting point to put in the config; per-epoch reshuffle uses
-seed + epoch for both `shuffle_seed` and `augment_seed`.
+**Next action:** 1.5 `src/train.py` — config-driven; the MLPerf reference recipe goes in
+the config (DECISIONS.md 2026-10-29 roadmap amendments). Per-epoch reshuffle: seed + epoch for `shuffle_seed` and
+`augment_seed`. **No TensorFlow while the COCO fetch runs** (1.8b, `~/data/coco_fetch.log`);
+write and unit-test 1.5 against fixtures only until it finishes.
+**In flight:** 1.8b download — COCO2014 `val2014.zip` + annotations (≈6.9 GB) to
+`~/data/coco2014/`, started 2026-10-29; verify minival ⊂ val2014 once annotations land.
+**Flag:** MLPerf's ~86% anchor may not be on minival (reference trains on a Silicon Labs
+pre-built set with a 10% holdout); Gate 1 follows the source paper's minival.
 Load TDD first.
 **Open for P2 (before 2.6), from the augmentation ADR:** cached teacher logits are per image,
 not per crop — accept and document the KD view mismatch, or cache K fixed crops per image.
@@ -75,7 +79,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  █████░░░░░  5/11 tasks
+P1  ████░░░░░░  5/14 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -178,8 +182,14 @@ as they are discovered.
       matches a hand-derived count; seeded initial weights byte-identical (§13.2)
 - [ ] 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters
 - [ ] 1.6 FP32 baseline trained to convergence on `train_quality`
+- [ ] 1.6b **Spike:** evidential student, hard labels only (no KD), same pipeline, one seed —
+      accuracy, ECE, S̄, collapse counts (DECISIONS.md 2026-10-29 roadmap amendments)
+- [ ] 1.6c **Spike (throwaway, never reported):** 20k-image subset, one seed, few epochs,
+      quick CE + focal teachers, KD, ECE — does the teacher axis show any signal?
 - [ ] 1.7 `src/quant/export.py` + `rep_dataset.py` — clean rep, 300 samples
 - [ ] 1.8 INT8 PTQ, size and arena measured, `test_model_size`
+- [ ] 1.8b VWW test set: COCO2014 minival ids + the 0.5%-area person rule (arXiv:1906.05721,
+      `tensorflow/models@feec308`) — download in flight, then build + manifest
 - [ ] 1.9 Evaluated on **VWW test** (gated) and **Wake Vision test** (recorded)
 - [ ] 1.10 Gate 1 run, exit 0, tagged `phase-1-green`
 
@@ -193,12 +203,13 @@ as they are discovered.
 - [ ] 2.1 §5.2 subsample decision recorded in `DECISIONS.md` ← **blocks everything in P2**
 - [ ] 2.2 `src/models/teachers.py` — ResNet-50, gradient accumulation to effective batch ≥128
 - [ ] 2.3 Teacher A trained (standard CE)
-- [ ] 2.4 `src/losses/focal.py`, `label_smoothing.py`
-- [ ] 2.5 Teacher B trained; **checkpoint selected on validation adaptive-ECE**, accuracy
+- [ ] 2.4 `src/losses/focal.py` (label smoothing is out of the grid — ablation only)
+- [ ] 2.5 Teacher B (**focal**) trained; **checkpoint selected on validation adaptive-ECE**, accuracy
       within 1.0% of Teacher A
 - [ ] 2.6 Logit cache built; `test_logit_cache` (100-sample spot check vs live forward pass)
 - [ ] 2.7 `src/losses/kd.py` — softmax KD
-- [ ] 2.8 τ ∈ {2,4} × λ_kd ∈ {0.5,0.7} swept on clean validation, C1 and C3 only
+- [ ] 2.8 τ ∈ {2,4} × λ_kd ∈ {0.5,0.7} swept on clean validation, **C1 only, selected on
+      validation NLL (never ECE)**, then fixed across all four cells
 - [ ] 2.9 Gate 2 run, exit 0, tagged `phase-2-green`
 
 **Gate 2 command:** `make p2-gate`
