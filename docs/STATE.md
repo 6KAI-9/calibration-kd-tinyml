@@ -193,6 +193,9 @@ as they are discovered.
 - [ ] 1.8b VWW test set: COCO2014 minival ids + the 0.5%-area person rule (arXiv:1906.05721,
       `tensorflow/models@feec308`) — download in flight, then build + manifest; check
       minival ⊂ val2014; exclude Flickr-id overlap with the training frame, report count
+      *Partial:* `scripts/build_vww_manifest.py` → `manifests/vww_minival_v1.json` built and
+      tested (minival ⊂ val2014 confirmed; frame overlap excluded and listed). Pending:
+      `val2014.zip` download + SHA-256 into `~/data/coco2014/SHA256SUMS`.
 - [ ] 1.9 Evaluated on **VWW test** (gated) and **Wake Vision test** (recorded)
 - [ ] 1.10 Gate 1 run, exit 0, tagged `phase-1-green`
 
