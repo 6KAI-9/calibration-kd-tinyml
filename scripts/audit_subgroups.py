@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 MANIFEST = Path(__file__).resolve().parents[1] / "manifests" / "splits_v1.json"
+RESTRICTED_THRESHOLD = 1_000  # §12.4.3: no 15-bin equal-width ECE below ~1,000 samples
 
 # §21 axis -> subgroup -> Wake Vision flag column.
 SUBGROUPS: dict[str, dict[str, str]] = {
@@ -56,6 +57,21 @@ def subgroup_counts(manifest: dict[str, Any], split: str) -> dict[str, dict[str,
     }
 
 
+def restricted_slices(
+    counts: dict[str, dict[str, int]], threshold: int
+) -> list[tuple[str, str]]:
+    """``(axis, group)`` slices with fewer than ``threshold`` records, sorted (§12.4.3).
+
+    Those slices get Brier, NLL and 10-bin adaptive ECE only — no 15-bin equal-width ECE.
+    """
+    return sorted(
+        (axis, group)
+        for axis, groups in counts.items()
+        for group, n in groups.items()
+        if n < threshold
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI: print the subgroup table for one split."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -65,8 +81,14 @@ def main(argv: list[str] | None = None) -> int:
     with args.manifest.open(encoding="utf-8") as fh:
         manifest = json.load(fh)
     print(f"split={args.split}  n={manifest['splits'][args.split]['n']}")
-    for axis, groups in subgroup_counts(manifest, args.split).items():
+    counts = subgroup_counts(manifest, args.split)
+    for axis, groups in counts.items():
         print(f"  {axis:9s} " + "  ".join(f"{g}={n}" for g, n in groups.items()))
+    restricted = restricted_slices(counts, RESTRICTED_THRESHOLD)
+    print(
+        f"  restricted (< {RESTRICTED_THRESHOLD}): "
+        + ", ".join(map(":".join, restricted))
+    )
     return 0
 
 

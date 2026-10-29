@@ -473,3 +473,47 @@ the loosest one. A collapse comparison between head variants must say so; it can
 off as like-for-like.
 
 Invalidates: nothing (no results exist).
+
+---
+
+## 2026-10-29 — Test-column subgroup audit; one unlabelled test record (pending user review)
+
+**Audit (task 0.10).** `scripts/audit_subgroups.py --split test` over the manifest rebuilt
+from all 103 SHA-verified shards. Same pattern as validation: gender, age and lighting
+reproduce Table 5's test column cell for cell; distance and depiction do not.
+
+| Axis | Paper, Table 5 (Test) | Measured, manifest (Test) |
+| --- | --- | --- |
+| Gender F / M / Unknown | 2,157 / 3,918 / 4,940 | identical |
+| Age Young / Middle / Older / Unknown | 884 / 6,595 / 276 / 3,837 | identical |
+| Lighting Dark / Normal / Bright | 9,420 / 43,010 / 3,332 | identical |
+| **Distance Near / Medium / Far** | 16,333 / 6,876 / 1,140 | **16,515 / 6,807 / 2,648** |
+| **Depiction Person / Non-person / None** | 978 / 1,101 / 25,802 | **1,028 / 1,120 / 25,733** |
+
+Under the 2026-10-28 subgroup ADR (item 1) the measured counts are operative; they are
+pinned in `tests/test_subgroup_counts.py` as regression pins with the structural checks
+(per-axis exclusivity, distance only on `person = 1`, depiction only on `person = 0`) now
+run on test as well. Depiction again keeps its total (27,881) and reassigns; distance again
+gains coverage, mostly Far (+1,508).
+
+**Finding: one unlabelled test record.** `test` holds exactly one record whose `person`
+label is the -1 sentinel: `13674278795_586e706fde_o.jpg` (manifest shard 15, row 1544).
+Every flag on it is -1 **except `medium_distance = 1`**. Validation has none. The other
+55,762 test records split 27,881 person / 27,881 no-person. The paper's test lighting column
+sums to 55,762, which suggests the paper's counts exclude this record too. Consequences:
+
+- Distance Medium (6,807) counts it, because the audit counts `flag == 1`.
+- It has no ground-truth label, so it cannot be scored. The P1 loader / P5 evaluator must
+  do *something* with it — exclude it (test N = 55,762) is the obvious candidate, but it is
+  the user's decision and is **not** made here. Tests pin the record by filename so any
+  change in the release shows up.
+
+**§12.4.3 restricted-metric list, recomputed from measured test counts (ADR item 3).**
+Strict threshold `< 1,000`: **Age: Older (276)** and **Age: Young (884)**. The paper's
+counts would also have caught Depiction: Person (978); measured it is **1,028**, just over
+the line. Whether "~1,000" should still treat it as restricted is flagged for the user.
+
+**Still open for the user (blocks 0.8 hash lock):** review this test column; decide the
+unlabelled record; confirm or widen the restricted list.
+
+Invalidates: nothing (no evaluation has run).

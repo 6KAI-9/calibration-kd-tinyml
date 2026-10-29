@@ -856,9 +856,10 @@ Hugging Face `train_quality` size (DECISIONS.md "CORRECTION").
 | Lighting | Dark / Normal / Bright | 3,255 / 14,315 / 1,012 | 9,420 / 43,010 / 3,332 |
 | Depictions | Person / Non-person / None | 356 / 352 / 8,583 | 978 / 1,101 / 25,802 |
 
-Restricted-metric slices (§12.4.3): **to be recomputed from measured test counts** once the
-test shards are audited. By the paper's test column the ~1,000 threshold catches **Age: Older**
-(276), **Age: Young** (884) and **Depiction: Person** (978).
+Restricted-metric slices (§12.4.3): **recomputed from measured test counts** (DECISIONS.md,
+2026-10-29 test-column audit) — **Age: Older** and **Age: Young**. By the paper's test column
+the threshold would also have caught Depiction: Person; measured, it sits just above the
+line (flagged for user review). The test split also carries one unlabelled record (same entry).
 
 **MLPerf Tiny VWW reference** (MLPerf Tiny paper, Table 1)
 

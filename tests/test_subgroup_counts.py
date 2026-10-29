@@ -1,8 +1,6 @@
 """ROADMAP §13.1 row 4 / task 0.10: subgroup counts — §21 reference vs measured manifest.
 
-Validation column only for now; the test column is added when the test shards are audited.
-
-Operative values (DECISIONS.md, "Subgroup counts: measured manifest supersedes paper Table
+Validation and test columns. Operative values (DECISIONS.md, "Subgroup counts: measured manifest supersedes paper Table
 5"): the paper's Table 5 where the release reproduces it; the measured manifest count where
 it does not (distance, depiction). The paper values below are transcribed from ROADMAP §21.
 The superseding values are measured regression pins (§13.3), not independently derived; the
@@ -42,9 +40,42 @@ MEASURED_SUPERSEDING_VALIDATION: dict[str, dict[str, int]] = {
 
 OPERATIVE_VALIDATION = {**PAPER_TABLE_5_VALIDATION, **MEASURED_SUPERSEDING_VALIDATION}
 
+# ROADMAP §21 / Wake Vision arXiv:2405.00892 Table 5, Test column — published reference.
+PAPER_TABLE_5_TEST: dict[str, dict[str, int]] = {
+    "gender": {"female": 2_157, "male": 3_918, "unknown": 4_940},
+    "age": {"young": 884, "middle": 6_595, "older": 276, "unknown": 3_837},
+    "distance": {"near": 16_333, "medium": 6_876, "far": 1_140},
+    "lighting": {"dark": 9_420, "normal": 43_010, "bright": 3_332},
+    "depiction": {"person": 978, "non_person": 1_101, "none": 25_802},
+}
+
+# Measured from the Hugging Face release; supersedes the paper per the DECISIONS.md ADR (the
+# same two axes as validation). Test `medium` includes the one unlabelled record below.
+MEASURED_SUPERSEDING_TEST: dict[str, dict[str, int]] = {
+    "distance": {"near": 16_515, "medium": 6_807, "far": 2_648},
+    "depiction": {"person": 1_028, "non_person": 1_120, "none": 25_733},
+}
+
+OPERATIVE_TEST = {**PAPER_TABLE_5_TEST, **MEASURED_SUPERSEDING_TEST}
+
+SPLITS = ("validation", "test")
+SPLIT_SIZE = {"validation": 18_582, "test": 55_763}  # §21 split table
+
+# Records whose `person` label is the -1 "unlabelled" sentinel (DECISIONS.md, 2026-10-29).
+# Pinned exactly: any change to this set is a data change, not noise.
+UNLABELLED = {"validation": set(), "test": {"13674278795_586e706fde_o.jpg"}}
+RESTRICTED_THRESHOLD = (
+    1_000  # §12.4.3: no 15-bin ECE on a slice below ~1,000 test samples
+)
+
 CASES = [
     (axis, group, count)
     for axis, groups in OPERATIVE_VALIDATION.items()
+    for group, count in groups.items()
+]
+TEST_CASES = [
+    (axis, group, count)
+    for axis, groups in OPERATIVE_TEST.items()
     for group, count in groups.items()
 ]
 
@@ -70,9 +101,54 @@ def _validation_counts() -> dict[str, dict[str, int]]:
     return _audit().subgroup_counts(_manifest(), "validation")
 
 
+@cache
+def _test_counts() -> dict[str, dict[str, int]]:
+    return _audit().subgroup_counts(_manifest(), "test")
+
+
 @pytest.mark.parametrize(("axis", "group", "expected"), CASES)
 def test_subgroup_counts_validation(axis: str, group: str, expected: int) -> None:
     assert _validation_counts()[axis][group] == expected
+
+
+@pytest.mark.parametrize(("axis", "group", "expected"), TEST_CASES)
+def test_subgroup_counts_test(axis: str, group: str, expected: int) -> None:
+    assert _test_counts()[axis][group] == expected
+
+
+def test_test_divergence_is_confined_to_the_documented_axes() -> None:
+    """Same rule as validation: a mismatch outside distance/depiction is a stop-and-ask."""
+    counts = _test_counts()
+    for axis, groups in PAPER_TABLE_5_TEST.items():
+        if axis not in MEASURED_SUPERSEDING_VALIDATION:
+            assert counts[axis] == groups, axis
+
+
+# --- §12.4.3 restricted-metric slices, recomputed from measured test counts (ADR item 3) ---
+
+
+def test_restricted_slices_are_those_below_the_threshold() -> None:
+    counts = {"a": {"x": 999, "y": 1_000}, "b": {"z": 3}}
+    assert _audit().restricted_slices(counts, RESTRICTED_THRESHOLD) == [
+        ("a", "x"),
+        ("b", "z"),
+    ]
+
+
+def test_restricted_slices_from_measured_test_counts() -> None:
+    expected = sorted(
+        (axis, group)
+        for axis, groups in OPERATIVE_TEST.items()
+        for group, n in groups.items()
+        if n < RESTRICTED_THRESHOLD
+    )
+    assert _audit().restricted_slices(_test_counts(), RESTRICTED_THRESHOLD) == expected
+
+
+def test_age_older_stays_a_restricted_slice() -> None:
+    """§12.4.4: Age: Older is reported with restricted metrics, never dropped."""
+    restricted = _audit().restricted_slices(_test_counts(), RESTRICTED_THRESHOLD)
+    assert ("age", "older") in restricted
 
 
 def test_audit_covers_exactly_the_table_5_subgroups() -> None:
@@ -102,24 +178,55 @@ def test_divergence_is_confined_to_the_documented_axes() -> None:
 # --- Independent structural checks (derived from the flag definitions, not from output) ---
 
 
-def _columns() -> dict[str, list[int]]:
-    return _manifest()["splits"]["validation"]["columns"]
+def _columns(split: str) -> dict[str, list[int]]:
+    return _manifest()["splits"][split]["columns"]
 
 
+@pytest.mark.parametrize("split", SPLITS)
 @pytest.mark.parametrize("axis", list(PAPER_TABLE_5_VALIDATION))
-def test_each_axis_is_mutually_exclusive(axis: str) -> None:
-    cols = _columns()
+def test_each_axis_is_mutually_exclusive(split: str, axis: str) -> None:
+    cols = _columns(split)
     flags = [cols[f] for f in _audit().SUBGROUPS[axis].values()]
     assert max(sum(tags) for tags in zip(*flags, strict=True)) <= 1
 
 
-def test_distance_tags_only_on_person_images() -> None:
-    cols = _columns()
+@pytest.mark.parametrize("split", SPLITS)
+def test_unlabelled_records_are_exactly_the_pinned_set(split: str) -> None:
+    cols = _columns(split)
+    found = {
+        n for n, p in zip(cols["filename"], cols["person"], strict=True) if p == -1
+    }
+    assert found == UNLABELLED[split]
+
+
+@pytest.mark.parametrize("split", SPLITS)
+def test_every_other_person_label_is_binary(split: str) -> None:
+    labels = _columns(split)["person"]
+    assert set(labels) - {-1} == {0, 1}
+    assert sum(p == -1 for p in labels) == len(UNLABELLED[split])
+
+
+def _labelled(split: str, flag: str) -> list[tuple[int, int]]:
+    """``(person, flag)`` pairs for every record whose person label is not the sentinel."""
+    cols = _columns(split)
+    return [(p, f) for p, f in zip(cols["person"], cols[flag], strict=True) if p != -1]
+
+
+@pytest.mark.parametrize("split", SPLITS)
+def test_distance_tags_only_on_person_images(split: str) -> None:
     for flag in _audit().SUBGROUPS["distance"].values():
-        assert all(p == 1 for p, f in zip(cols["person"], cols[flag], strict=True) if f)
+        assert all(p == 1 for p, f in _labelled(split, flag) if f)
 
 
-def test_depiction_tags_only_on_no_person_images() -> None:
-    cols = _columns()
+@pytest.mark.parametrize("split", SPLITS)
+def test_depiction_tags_only_on_no_person_images(split: str) -> None:
     for flag in _audit().SUBGROUPS["depiction"].values():
-        assert all(p == 0 for p, f in zip(cols["person"], cols[flag], strict=True) if f)
+        assert all(p == 0 for p, f in _labelled(split, flag) if f)
+
+
+@pytest.mark.parametrize("split", SPLITS)
+def test_lighting_partitions_the_labelled_records(split: str) -> None:
+    """§12.4: lighting tags every labelled record once; the paper's test column agrees."""
+    counts = _audit().subgroup_counts(_manifest(), split)
+    labelled = SPLIT_SIZE[split] - len(UNLABELLED[split])
+    assert sum(counts["lighting"].values()) == labelled

@@ -7,11 +7,11 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P0 — Scaffolding, split lock, op support.** In progress — 13 of 17 tasks done.
+**P0 — Scaffolding, split lock, op support.** In progress — 14 of 17 tasks done.
 
-**Next action:** 0.10 — audit the `test` subgroup column from the full manifest (and recompute
-the §12.4.3 restricted-metric list), then 0.7b frame check. 0.8 (hash lock) waits on the
-user's subgroup-ADR call. Manifest rebuilt 2026-10-29 with all three splits.
+**Next action:** 0.7b frame check. 0.8 (hash lock) waits on the user reviewing the
+DECISIONS.md 2026-10-29 test-column entry (unlabelled test record, restricted list).
+Manifest rebuilt 2026-10-29 with all three splits.
 
 **Fetch:** `bash scripts/fetch_shards.sh` from the repo root in WSL (resumable, SHA-verified,
 re-run safe; never two copies at once). Rate log: `bash scripts/log_fetch_rate.sh`.
@@ -59,7 +59,7 @@ agent must not decide that one alone (§17).
 ## Sequence position
 
 ```
-P0  ████████░░  13/17 tasks
+P0  ████████░░  14/17 tasks
 P1  ░░░░░░░░░░  blocked by P0
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
@@ -123,10 +123,11 @@ as they are discovered.
       vs `validation`, to rule out an ordering artefact in the mirror (DECISIONS.md CORRECTION)
 - [ ] 0.8 SHA-256 computed and hardcoded into the schema
 - [x] 0.9 `src/data/sealing.py` + `test_sealing_raises`
-- [ ] 0.10 `scripts/audit_subgroups.py` → counts reproduce ROADMAP §21 exactly
-      *Partial:* validation column audited — distance/depiction diverge from the paper; measured
-      counts operative (DECISIONS.md subgroup ADR). Test column pending; it also recomputes the
-      §12.4.3 restricted-metric list.
+- [x] 0.10 `scripts/audit_subgroups.py` → counts reproduce ROADMAP §21 exactly — both
+      columns audited; gender/age/lighting exact, distance/depiction measured-operative per
+      the subgroup ADR. §12.4.3 list recomputed (`restricted_slices`). **User review open:**
+      test column, one unlabelled test record, Depiction: Person near the line
+      (DECISIONS.md 2026-10-29).
 - [x] 0.11 `test_split_arithmetic` — lighting slices sum to 18,582 — validation
 - [x] 0.12 `src/models/evidential_head.py` — ReLU evidence, both export variants
 - [x] 0.13 `scripts/test_tflite_ops.py` on an **untrained** model, both variants
