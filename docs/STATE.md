@@ -7,16 +7,18 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 5 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
+**P1 — Baseline.** In progress — 6 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Next action:** run `tests/test_train.py` (+ `make ci`) once the COCO fetch finishes —
-1.5 `src/train.py` is written, red→green not yet observed. **No TensorFlow while the fetch
-runs** (1.8b, `~/data/coco_fetch.log`). Then 1.6 (baseline training run).
+**Next action:** 1.6 FP32 baseline training run (`python -m src.train --cell baseline
+--head softmax`) **after** the COCO fetch finishes — no TensorFlow while it runs. Meanwhile,
+TF-free work only (writing 1.7 code is allowed; running its tests is not).
+**In flight (2026-10-31):** COCO fetch resumed 17:51 UTC — it had died 2026-10-29 at
+4.95 of 6.65 GB, most likely when WSL shut down with no client attached. Resumable script:
+`~/data/coco_fetch.sh`, log `~/data/coco_fetch.log`. Keep a `wsl` session attached
+(a watcher loop) while it runs, or WSL may stop it again.
 **Minival checks done** (DECISIONS.md 2026-10-29): minival ⊂ val2014; 6 Flickr overlaps with
 the frame (excluded); 3 with WV validation + 8 with WV test flagged for the user.
-**In flight:** 1.8b download — COCO2014 `val2014.zip` + annotations (≈6.9 GB) to
-`~/data/coco2014/`, started 2026-10-29; verify minival ⊂ val2014 once annotations land.
 **Gate 1 = sanity gate, floor only** (DECISIONS.md 2026-10-29, Gate 1 anchor): no minival
 reference figure exists and the MLPerf checkpoint trained on COCO2014 val. Before Gate 1:
 Flickr-id overlap between the training frame and minival → exclude from minival, report N.
@@ -81,7 +83,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  ████░░░░░░  5/14 tasks
+P1  ████░░░░░░  6/14 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -182,7 +184,9 @@ as they are discovered.
 - [x] 1.4 `src/models/student.py` — MobileNetV1 ×0.25, 96×96 — port of the MLPerf VWW
       reference as it actually trained (depthwise kernels glorot, no L2); param count
       matches a hand-derived count; seeded initial weights byte-identical (§13.2)
-- [ ] 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters
+- [x] 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters — `5cec5e7`;
+      `tests/test_train.py` red (ImportError, module absent) → green; schema `train`
+      section = MLPerf VWW recipe; seeded run ⇒ byte-identical trained weights
 - [ ] 1.6 FP32 baseline trained to convergence on `train_quality`
 - [ ] 1.6b **Spike:** evidential student, hard labels only (no KD), same pipeline, one seed —
       accuracy, ECE, S̄, collapse counts (DECISIONS.md 2026-10-29 roadmap amendments)
@@ -283,6 +287,8 @@ as they are discovered.
 ---
 
 ## Latest gate evidence
+
+- `make ci` → exit 0 with task 1.5's change applied, committed as `5cec5e7` (2026-10-31).
 
 - `make p0` → exit 0 against `28e7d5b` (2026-10-29): Gate 0 pytest set + `verify_determinism.py`
   ("OK: 13 weight tensors byte-identical after 2 steps at seed 42"). Tag `phase-0-green`.
