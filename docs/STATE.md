@@ -7,16 +7,18 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 6 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
+**P1 — Baseline.** In progress — 7 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
 **Next action:** 1.6 FP32 baseline training run (`python -m src.train --cell baseline
---head softmax`) **after** the COCO fetch finishes — no TensorFlow while it runs. Meanwhile,
-TF-free work only (writing 1.7 code is allowed; running its tests is not).
-**In flight (2026-10-31):** COCO fetch resumed 17:51 UTC — it had died 2026-10-29 at
-4.95 of 6.65 GB, most likely when WSL shut down with no client attached. Resumable script:
-`~/data/coco_fetch.sh`, log `~/data/coco_fetch.log`. Keep a `wsl` session attached
-(a watcher loop) while it runs, or WSL may stop it again.
+--head softmax`), then `python -m src.quant.export artifacts/baseline_s1_fp32.keras
+--cell baseline --seed 1` for 1.8. Resume the COCO fetch only when no TF is running.
+**COCO fetch PAUSED (2026-10-31 17:56 UTC)** at 5,003,134,659 of 6,645,013,297 bytes. It had
+died on 2026-10-29 (most likely WSL shutting down with no client attached); resumed
+2026-10-31 at 17:51 but ran at 18 KB/s (≈24 h ETA). Paused so TF work (1.7 tests, 1.6
+training) can run; COCO is needed only at 1.9. Resume: in WSL, `setsid nohup bash
+~/data/coco_fetch.sh >> ~/data/coco_fetch.log 2>&1 < /dev/null &`, keeping a `wsl` session
+attached. It resumes from the partial file.
 **Minival checks done** (DECISIONS.md 2026-10-29): minival ⊂ val2014; 6 Flickr overlaps with
 the frame (excluded); 3 with WV validation + 8 with WV test flagged for the user.
 **Gate 1 = sanity gate, floor only** (DECISIONS.md 2026-10-29, Gate 1 anchor): no minival
@@ -83,7 +85,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  ████░░░░░░  6/14 tasks
+P1  █████░░░░░  7/14 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -192,7 +194,9 @@ as they are discovered.
       accuracy, ECE, S̄, collapse counts (DECISIONS.md 2026-10-29 roadmap amendments)
 - [ ] 1.6c **Spike (throwaway, never reported):** 20k-image subset, one seed, few epochs,
       quick CE + focal teachers, KD, ECE — does the teacher axis show any signal?
-- [ ] 1.7 `src/quant/export.py` + `rep_dataset.py` — clean rep, 300 samples
+- [x] 1.7 `src/quant/export.py` + `rep_dataset.py` — clean rep, 300 samples — `58705ce`;
+      red (ImportError) → green; fixed `rep_seed`, `int8` name for softmax, cleanrep kept
+      in validation metrics (DECISIONS.md 2026-10-31, flagged for the user)
 - [ ] 1.8 INT8 PTQ, size and arena measured, `test_model_size`
 - [ ] 1.8b VWW test set: COCO2014 minival ids + the 0.5%-area person rule (arXiv:1906.05721,
       `tensorflow/models@feec308`) — download in flight, then build + manifest; check
@@ -288,6 +292,7 @@ as they are discovered.
 
 ## Latest gate evidence
 
+- `make ci` → exit 0 with task 1.7 applied, committed as `58705ce` (2026-10-31).
 - `make ci` → exit 0 with task 1.5's change applied, committed as `5cec5e7` (2026-10-31).
 
 - `make p0` → exit 0 against `28e7d5b` (2026-10-29): Gate 0 pytest set + `verify_determinism.py`
