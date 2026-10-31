@@ -366,6 +366,13 @@ model:
   student: mobilenet_v1_025
   head: evidential                # softmax | evidential
   evidence_activation: relu
+train:                           # §14 P1; DECISIONS.md 2026-10-29 amendments
+  optimizer: adam                # fresh optimizer per stage, as the reference recompiles
+  batch_size: 32
+  stages:
+    - {epochs: 20, learning_rate: 1.0e-3}
+    - {epochs: 10, learning_rate: 5.0e-4}
+    - {epochs: 20, learning_rate: 2.5e-4}
 teacher:
   checkpoint: artifacts/teacher_b.keras
   objective: focal                # ce | focal | label_smoothing

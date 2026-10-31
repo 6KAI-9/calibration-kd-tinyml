@@ -27,6 +27,7 @@ REQUIRED_KEYS: dict[str, set[str]] = {
         "crop_axis_fraction",
     },
     "model": {"student", "head", "evidence_activation"},
+    "train": {"optimizer", "batch_size", "stages"},
     "teacher": {"checkpoint", "objective", "focal_gamma", "label_smoothing"},
     "kd": {"enabled", "target", "temperature", "lambda_kd"},
     "edl": {"beta_max", "kl_warmup_epochs", "kl_ramp_epochs"},
