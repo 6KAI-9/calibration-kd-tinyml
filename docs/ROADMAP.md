@@ -391,6 +391,7 @@ quant:
   variants: [full_int8, boundary_int8]
   rep_dataset: clean               # clean | shift_mixed
   rep_samples: 300
+  rep_seed: 0                      # §11.3; DECISIONS.md 2026-10-31
 ```
 
 Retrofitting this schema at P3 is how reproducibility dies. It exists complete at P0.

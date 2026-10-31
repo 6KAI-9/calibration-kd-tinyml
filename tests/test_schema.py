@@ -31,7 +31,7 @@ REQUIRED_KEYS: dict[str, set[str]] = {
     "teacher": {"checkpoint", "objective", "focal_gamma", "label_smoothing"},
     "kd": {"enabled", "target", "temperature", "lambda_kd"},
     "edl": {"beta_max", "kl_warmup_epochs", "kl_ramp_epochs"},
-    "quant": {"variants", "rep_dataset", "rep_samples"},
+    "quant": {"variants", "rep_dataset", "rep_samples", "rep_seed"},
 }
 
 SEALED = [

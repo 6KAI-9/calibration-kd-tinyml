@@ -855,3 +855,28 @@ Run on the downloaded `annotations_trainval2014.zip` and `mscoco_minival_ids.txt
   validation overlaps should also be excluded is the user's call.
 
 Invalidates: nothing (no model has been evaluated).
+
+---
+
+## 2026-10-31 — INT8 export (task 1.7): one fixed clean rep set; `int8` names the softmax artifact
+
+Convention decisions under §17 (they fix how artifacts are made, not what is measured);
+flagged for the user.
+
+- **One `cleanrep` for every cell and seed.** `quant.rep_seed: 0` (new schema key) draws the
+  `quant.rep_samples` = 300 images, without replacement, from clean `wv_validation`. INT8
+  ranges are then calibrated on the same images everywhere, so differences between cells
+  are not partly differences in the calibration draw. The positions go into each
+  artifact's `.json` sidecar.
+- **`cleanrep` stays inside validation metrics.** §11.3 requires excluding the `shiftrep`
+  indices (task 4.3) from clean-validation metrics. It says nothing of `cleanrep`. The
+  reported numbers are on `test` and VWW minival, which `cleanrep` never touches.
+  Validation is used for selection (checkpoint, τ/λ_kd, Teacher B); the 300 images only set
+  quantization ranges, never weights, so they are left in.
+- **Precision name `int8` for a softmax head.** §8.1 names only the evidential variants
+  (`full_int8`, `boundary_int8`). A softmax head has no boundary to split at, so its single
+  INT8 artifact is `{cell}_s{seed}_int8_cleanrep.tflite` (e.g. the P1 baseline).
+- **Converter settings = Gate 0's** (`scripts/test_tflite_ops.py`): `Optimize.DEFAULT`,
+  `TFLITE_BUILTINS_INT8` only, int8 input and output.
+
+Invalidates: nothing (no model has been exported).

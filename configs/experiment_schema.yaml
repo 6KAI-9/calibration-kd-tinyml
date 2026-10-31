@@ -46,3 +46,4 @@ quant:
   variants: [full_int8, boundary_int8]
   rep_dataset: clean               # clean | shift_mixed
   rep_samples: 300
+  rep_seed: 0                      # same 300 images for every cell and seed
