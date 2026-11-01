@@ -1075,3 +1075,53 @@ must not weaken the flags for students: student training must keep refusing to r
   had this too; it is stated here because the boundary now makes it explicit.
 
 Invalidates: nothing (no teacher has been trained).
+
+---
+
+## 2026-11-02 — Three teachers per objective, paired with student seeds
+
+User decision. Amends §5, §10, §12.5, §14, §15 Gate 2 and §16. Supersedes the "Limitation for the
+paper" in the entry above: a validity flaw in the core claim, not a limitation to footnote.
+
+**The flaw.** With one teacher per objective, a difference between the two teacher columns of the
+grid rested on one training run of each. Student seed spread could not bound how much a retrained
+teacher would differ, so the teacher axis had no error bar on its own source of variance.
+
+**Decision (user).**
+- Train 3 teachers per objective (A: CE, B: focal), seeds 1-3.
+- Pair teacher seeds with student seeds: student seed s in C1/C2 distils from Teacher A seed s, and
+  in C3/C4 from Teacher B seed s. Seed spread then covers teacher-instance variance. Student run
+  count stays 4 cells x 3 seeds.
+- Gate 2: each teacher seed selects its checkpoint by the same rule (lowest validation
+  adaptive-ECE, accuracy within 1% of the matched Teacher A seed). The separation test compares
+  mean Teacher B and Teacher A ECE across seeds, with spread.
+- Cut order: teacher seeds rank with student seeds, last. Two teacher seeds per objective is the
+  floor.
+- Re-estimate P2 compute once the first real teacher's epoch time is known.
+- Approved: a tested teacher opt-out from the determinism flags in 2.2 that cannot weaken them for
+  students, and a cache-hash check before any KD student trains (2.6).
+
+**Conventions needed to apply it, decided under §17 and flagged for the user:**
+1. **Teacher A's accuracy reference.** "Within 1% of the matched Teacher A seed" is circular for A,
+   whose own selected checkpoint sets the reference. A seed s picks the lowest validation
+   adaptive-ECE among its checkpoints within 1.0% of that seed's own best validation accuracy.
+   B seed s then uses the accuracy of A seed s's selected checkpoint.
+2. **Selection needs every epoch's teacher weights until the run ends**, because the limit is only
+   known then. `src/checkpoint.py` keeps only the latest for resume; 2.3 keeps the rest until
+   selection, then deletes the unselected ones.
+3. **An inconclusive separation does not pass Gate 2.** A gap of at least 1.5 points that does not
+   exceed its seed spread is inconclusive (§12.5) and goes to the γ loop-back.
+4. **One focal γ per objective, not per seed.** The loop-back sweep compares γ on the mean across
+   seeds; picking γ per seed would make the teacher seeds different objectives.
+5. **τ and λ_kd are still chosen once:** on C1, student seed 1, distilling from Teacher A seed 1.
+6. **At the two-teacher floor,** student seed 3 distils from teacher seed 1, and results report the
+   teacher count beside the spread. §16's "below 3 the paper has no claim" still applies to student
+   seeds. A claim about the teacher axis at the floor rests on 2 teachers per objective.
+7. **Seeds are exactly 3,** no longer "3-5, 5 preferred": each extra student seed needs two more
+   teachers under the pairing.
+
+**Follow-through, in the tasks that own it:** results gain teacher objective, teacher seed,
+checkpoint SHA and cache SHA (§8.1); `configs/experiment_schema.yaml` still names one
+`artifacts/teacher_b.keras` and changes at 2.2, since this entry is docs only.
+
+Invalidates: nothing (no teacher has been trained).

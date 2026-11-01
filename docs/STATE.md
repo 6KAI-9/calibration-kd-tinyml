@@ -229,14 +229,20 @@ as they are discovered.
 ## Task checkboxes — P2
 
 - [ ] 2.1 §5.2 subsample decision recorded in `DECISIONS.md` ← **blocks everything in P2**
-- [ ] 2.2 `src/models/teachers.py` — ResNet-50, gradient accumulation to effective batch ≥128
-- [ ] 2.3 Teacher A trained (standard CE)
+- [ ] 2.2 `src/models/teachers.py` — ResNet-50, gradient accumulation to effective batch ≥128;
+      tested opt-out from the determinism flags that cannot reach student training
+      (`test_teacher_flag_opt_out`); `teacher.seeds` in `configs/experiment_schema.yaml`
+- [ ] 2.3 3 Teacher A trained (standard CE), seeds 1–3; **re-estimate P2 compute from the first
+      real teacher's epoch time**; keep every epoch's weights until selection, then delete the rest;
+      select per DECISIONS.md 2026-11-02
 - [ ] 2.4 `src/losses/focal.py` (label smoothing is out of the grid — ablation only)
-- [ ] 2.5 Teacher B (**focal**) trained; **checkpoint selected on validation adaptive-ECE**, accuracy
-      within 1.0% of Teacher A
-- [ ] 2.6 Logit cache built; `test_logit_cache` (100-sample spot check vs live forward pass)
+- [ ] 2.5 3 Teacher B (**focal**) trained, seeds 1–3; **each checkpoint selected on validation
+      adaptive-ECE**, accuracy within 1.0% of the matched Teacher A seed
+- [ ] 2.6 One logit cache per teacher, checkpoint and cache hashed; `test_logit_cache` (100-sample
+      spot check vs live forward pass); `test_logit_cache_hash`: a KD student refuses a mismatch
 - [ ] 2.7 `src/losses/kd.py` — softmax KD
-- [ ] 2.8 τ ∈ {2,4} × λ_kd ∈ {0.5,0.7} swept on clean validation, **C1 only, selected on
+- [ ] 2.8 τ ∈ {2,4} × λ_kd ∈ {0.5,0.7} swept on clean validation, **C1 only, student seed 1 from
+      Teacher A seed 1, selected on
       validation NLL (never ECE)**, then fixed across all four cells
 - [ ] 2.9 Gate 2 run, exit 0, tagged `phase-2-green`
 
@@ -265,7 +271,7 @@ as they are discovered.
 
 ## Task checkboxes — P4
 
-- [ ] 4.1 `src/sweep.py` — 4 cells × 3–5 seeds, config-driven
+- [ ] 4.1 `src/sweep.py` — 4 cells × 3 seeds, paired with teacher seeds, config-driven
 - [ ] 4.2 Three TFLite exports per checkpoint (`full_int8_cleanrep`,
       `boundary_int8_cleanrep`, `boundary_int8_shiftrep`)
 - [ ] 4.3 `shiftrep` indices recorded and excluded from clean-val metrics; `test_rep_disjoint`

@@ -189,7 +189,7 @@ unit of analysis. **The contribution is a measurement, not a method.**
 | Evidence activation | **ReLU**. Not softplus, not exp. |
 | Quantization | TFLite post-training INT8. QAT only if Gate 1 fails twice. |
 | KD target for evidential cells | Dirichlet expected probability `p̂ = α/S` (§9.4) |
-| Seeds | ≥3 per cell, 5 preferred. All reported numbers mean ± std. |
+| Seeds | 3 per cell, each paired with its own teacher (§10). All reported numbers mean ± std. |
 | No pre-declared target | No ">90% accuracy" or ">2 point ECE gain" anywhere. The measurement is the deliverable; a negative result is a result (§19.4). |
 
 ### 5.1 Why Wake Vision rather than VWW
@@ -342,7 +342,9 @@ c4_s1_boundary_int8_shiftrep.tflite
 ```
 
 Every `results/*.json` records: cell, seed, precision, rep-dataset source, manifest SHA, git
-commit SHA, TF version, timestamp. A result without a commit SHA is not a result.
+commit SHA, TF version, timestamp. A distilled student's result also records its teacher's
+objective and seed and the SHA-256 of the teacher checkpoint and logit cache. A result without a
+commit SHA is not a result.
 
 ### 8.2 Config schema — every key present from P0
 
@@ -376,7 +378,8 @@ train:                           # §14 P1; DECISIONS.md 2026-10-29 amendments
     - {epochs: 10, learning_rate: 5.0e-4}
     - {epochs: 20, learning_rate: 2.5e-4}
 teacher:
-  checkpoint: artifacts/teacher_b.keras
+  seeds: [1, 2, 3]                 # paired with student seeds, §10
+  checkpoint: artifacts/teacher_{objective}_s{seed}.keras
   objective: focal                # ce | focal | label_smoothing
   focal_gamma: 2.0
   label_smoothing: 0.05
@@ -473,7 +476,11 @@ paper's formulation section. Do not improvise it in a review.
 grid as "Baseline vs KD × Softmax vs Evidential" — that is a different experiment and its
 advice was aimed at it.
 
-Each cell × {FP32, full_int8, boundary_int8} × {clean, shift} × ≥3 seeds.
+Each cell × {FP32, full_int8, boundary_int8} × {clean, shift} × 3 seeds.
+
+**Teachers are paired with student seeds.** There are 3 teachers per objective (A: CE, B: focal),
+seeds 1–3. Student seed s in C1/C2 distils from Teacher A seed s, and in C3/C4 from Teacher B seed
+s, so seed spread covers teacher-instance variance (DECISIONS.md 2026-11-02).
 
 ---
 
@@ -565,7 +572,7 @@ sum to neither. Operative N per slice comes from the manifest (§21 framing).
 
 ### 12.5 Seeds and statistical validity
 
-≥3 seeds per cell, 5 preferred. Every reported delta either exceeds the seed spread or is
+3 seeds per cell, each paired with its own teacher (§10). Every reported delta either exceeds the seed spread or is
 explicitly labelled inconclusive. **A single-seed grid has no finding in it**, and a reviewer
 can retire the paper in one line.
 
@@ -601,6 +608,8 @@ are out of the check's scope by design (DECISIONS.md).
 | 9 | `shiftrep` indices disjoint from clean-val metric set | `test_rep_disjoint` |
 | 10 | ECE of a perfectly calibrated synthetic predictor ≈ 0 | `test_ece_sanity` |
 | 11 | ECE of a maximally overconfident predictor ≈ 1 | `test_ece_sanity` |
+| 12 | The teacher opt-out from the determinism flags cannot reach student training | `test_teacher_flag_opt_out` |
+| 13 | A KD student refuses a logit cache whose SHA-256 does not match | `test_logit_cache_hash` |
 
 ### 13.2 Property tests (`hypothesis`)
 
@@ -652,9 +661,10 @@ with a different seed differing. The configurations known now:
 | Evidential KD | 3.2 |
 
 **Teachers are exempt** and train without the flags, which make ResNet-50 at 224 unusably slow
-(DECISIONS.md 2026-11-02). Their checkpoints and the logit cache are hashed and are the
+(DECISIONS.md 2026-11-02). Their checkpoints and logit caches are hashed and are the
 reproducibility boundary: students are bit-exact from the hashed cache, and retraining a teacher is
-reproducible within tolerance.
+reproducible within tolerance. Teacher-instance variance is measured by the paired teacher seeds
+(§10), not by retraining one teacher.
 
 A configuration the script cannot yet express means extending the script within that task, not
 skipping it. The flags turn off XLA's timing-based autotuning, so an idle GPU is the normal case.
@@ -697,12 +707,15 @@ the teacher axis show any signal before the full grid? Neither changes Gate 1.
 **Gate command:** `make p1-gate`
 
 ### P2 — Teachers and softmax KD
-Teacher A (CE). Teacher B (**focal loss**), **checkpoint selected on validation
-adaptive-ECE**, subject to accuracy within 1.0% of Teacher A. Label smoothing is out of the
+3 Teacher A (CE) and 3 Teacher B (**focal loss**), seeds 1–3, each **checkpoint selected on
+validation adaptive-ECE**, subject to accuracy within 1.0% of the matched Teacher A seed. P2 compute
+is re-estimated once the first real teacher's epoch time is known. Label smoothing is out of the
 main grid — label-smoothed teachers distil worse (Müller, Kornblith & Hinton, NeurIPS 2019),
-confounding "better calibrated" with "worse teacher"; at most an ablation. Logit cache.
+confounding "better calibrated" with "worse teacher"; at most an ablation. One hashed logit cache
+per teacher; no KD student trains until its cache hash checks out.
 **τ and λ_kd are chosen once, on C1, by validation NLL (never ECE), and held fixed across
-all four cells** (DECISIONS.md 2026-10-29 roadmap amendments). C1 and C3 trained.
+all four cells** (DECISIONS.md 2026-10-29 roadmap amendments), once, on C1 student seed 1 from
+Teacher A seed 1. C1 and C3 trained.
 **Gate command:** `make p2-gate`
 
 ### P3 — Evidential head, metrics engine, trained range check
@@ -711,7 +724,7 @@ the two INT8 head variants on a trained model.
 **Gate command:** `make p3-gate`
 
 ### P4 — Grid and seeds (sealed splits still closed)
-4 cells × 3–5 seeds. Three TFLite exports per checkpoint. **Paper Sections 1–3 written in
+4 cells × 3 seeds, paired with teacher seeds (§10). Three TFLite exports per checkpoint. **Paper Sections 1–3 written in
 parallel while the sweep runs.**
 **Gate command:** `make p4-gate`
 
@@ -782,11 +795,12 @@ reported.
 
 | Check | Pass |
 | --- | --- |
-| Teacher separation | Teacher B adaptive-ECE lower than A by ≥1.5 points, accuracy within 1.0% |
+| Teacher selection | Every teacher seed selects by one rule: lowest validation adaptive-ECE, accuracy within 1.0% of the matched Teacher A seed (for A, of that seed's own best) |
+| Teacher separation | Mean Teacher B adaptive-ECE lower than mean Teacher A by ≥1.5 points across seeds, reported with spread. A gap that does not exceed the spread is inconclusive and does not pass |
 | KD works | C1 and C3 beat the P1 baseline |
-| Cache integrity | `test_logit_cache` passes |
+| Cache integrity | `test_logit_cache` and `test_logit_cache_hash` pass, for every teacher |
 
-**Loop-back.** Teacher B not better calibrated → sweep focal γ ∈ {1,2,3},
+**Loop-back.** Teacher B not better calibrated → sweep focal γ ∈ {1,2,3}, one γ across all seeds,
 **re-select strictly on ECE**, re-cache. Selecting Teacher B on accuracy by habit destroys
 the horizontal axis of the grid and is the single easiest mistake in this project.
 Indistinguishable after a full sweep → §17 stop-and-ask.
@@ -829,7 +843,9 @@ Strictly in this order. Do not improvise a different one.
 2. Ablations outside the grid: τ-sensitivity, label-smoothed Teacher B
 3. Age sub-axis, if P0's audit flags it unusable
 4. Cells C2 and C3, collapsing to C1 vs C4
-5. Seeds — **last resort, below 3 the paper has no claim**
+5. Seeds, teacher and student alike — **last resort.** Below 3 student seeds the paper has no
+   claim. Two teacher seeds per objective is the floor: student seed 3 then distils from teacher
+   seed 1, and results report the teacher count beside the spread.
 
 **Never cut:** the shift evaluation · the INT8 comparison · the `full_int8` variant.
 
