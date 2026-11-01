@@ -7,7 +7,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eo pipefail -c
 ENV := source scripts/env.sh &&
 
-.PHONY: setup manifest audit-subgroups determinism p0 ci metrics check-numbers
+.PHONY: setup manifest audit-subgroups determinism p0 p1-gate ci metrics check-numbers
 
 ## Install the locked environment.
 setup:
@@ -34,6 +34,13 @@ p0:
 	$(ENV) python -m pytest -q tests/test_manifest* tests/test_sealing* tests/test_tflite_ops.py \
 		tests/test_subgroup_counts.py tests/test_split_arithmetic.py
 	$(ENV) python scripts/verify_determinism.py
+
+## Gate 1 (§15): the footprint and evaluator tests, then the decision from results files.
+p1-gate:
+	$(ENV) python -m pytest -q tests/test_model_size.py tests/test_quant_export.py \
+		tests/test_evaluate.py tests/test_gate1.py tests/test_vww_reader.py tests/test_vww_manifest.py \
+		tests/test_sealing.py tests/test_checkpoint.py
+	$(ENV) python -m src.gate1
 
 ## Full gate (§13.5): lint -> format -> types -> tests with coverage -> determinism.
 ci:

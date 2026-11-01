@@ -23,6 +23,16 @@ def test_round_trip() -> None:
     assert result_to_dict(result) == raw
 
 
+def test_the_p1_softmax_baseline_is_a_valid_result() -> None:
+    """Gate 1's artifacts sit outside the grid: cell ``baseline``, precision ``int8``."""
+    for precision, rep in (("fp32", None), ("int8", "cleanrep")):
+        result = parse_result(
+            make_result(cell="baseline", precision=precision, rep=rep, split="vww_test")
+        )
+        assert result.provenance.cell == "baseline"
+        assert result.metrics.evidence is None
+
+
 def test_load_from_file(tmp_path: Path) -> None:
     path = tmp_path / "r.json"
     path.write_text(json.dumps(make_result()), encoding="utf-8")

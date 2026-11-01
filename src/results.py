@@ -18,8 +18,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-CELLS = ("c1", "c2", "c3", "c4")
-PRECISIONS = ("fp32", "full_int8", "boundary_int8")
+CELLS = ("baseline", "c1", "c2", "c3", "c4")  # baseline: P1 softmax, outside the grid
+PRECISIONS = ("fp32", "int8", "full_int8", "boundary_int8")  # int8: softmax baseline
 REPS = ("cleanrep", "shiftrep")
 BASELINES = ("none", "temperature_scaling", "mc_dropout")
 ECE_KEYS = tuple(

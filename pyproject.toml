@@ -10,6 +10,7 @@ dependencies = [
     "pytest>=9.2.0",
     "pyyaml>=6.0.3",
     "tensorflow[and-cuda]>=2.21.0",
+    "tflite-micro==0.dev20261030171849",
 ]
 
 [dependency-groups]
