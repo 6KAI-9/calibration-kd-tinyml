@@ -7,18 +7,31 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 7 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
+**P1 — Baseline.** In progress — 9 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Next action:** 1.6 FP32 baseline training run (`python -m src.train --cell baseline
---head softmax`), then `python -m src.quant.export artifacts/baseline_s1_fp32.keras
---cell baseline --seed 1` for 1.8. Resume the COCO fetch only when no TF is running.
-**COCO fetch PAUSED (2026-10-31 17:56 UTC)** at 5,003,134,659 of 6,645,013,297 bytes. It had
-died on 2026-10-29 (most likely WSL shutting down with no client attached); resumed
-2026-10-31 at 17:51 but ran at 18 KB/s (≈24 h ETA). Paused so TF work (1.7 tests, 1.6
-training) can run; COCO is needed only at 1.9. Resume: in WSL, `setsid nohup bash
-~/data/coco_fetch.sh >> ~/data/coco_fetch.log 2>&1 < /dev/null &`, keeping a `wsl` session
-attached. It resumes from the partial file.
+**Blocked on the user: how to fix the input bottleneck, before 1.6 starts.**
+`python -m src.throughput` at `b2e6fd7` found the student input-bound. Probes (not in the repo)
+traced it to `enable_op_determinism`, which serialises `tf.data` and disables XLA. Options put to
+the user: (A) replace it with `TF_CUDNN_DETERMINISTIC=1` plus
+`XLA_FLAGS=--xla_gpu_deterministic_ops=true`, which matched byte for byte across two processes
+over a 320-step probe and leaves pixels unchanged; (B) the pre-resized uint8 cache, which changes
+crop pixels. If A: move the flags into the code, rerun the determinism and resume tests under
+them, and only then train. Rates are in the gitignored `artifacts/throughput.json`.
+
+**Then, in order:**
+1. 1.6 FP32 baseline: the user runs it under `nohup` (`python -u -m src.train --cell baseline
+   --head softmax`; the same command resumes). Then
+   `python -m src.quant.export artifacts/baseline_s1_fp32.keras --cell baseline --seed 1`.
+2. `python -m src.evaluate` on both artifacts, on `vww_test` and with `--split wv_validation`,
+   then `make p1-gate`.
+
+**COCO fetch complete 2026-11-01 14:25 UTC:** `val2014.zip` at full size, `SHA256SUMS` written,
+`testzip` clean, every manifest image present. No fetch is running; the TF rule is inactive.
+
+**Seal is default-deny (user, DECISIONS.md 2026-11-01):** `wv_test*` raises from every caller
+until the P5 commit tagged `shift-unsealed` sets `sealing.SHIFT_UNSEALED`. P1 records Wake Vision
+validation, not test.
 **Minival checks done** (DECISIONS.md 2026-10-29): minival ⊂ val2014; 6 Flickr overlaps with
 the frame (excluded); 3 with WV validation + 8 with WV test flagged for the user.
 **Gate 1 = sanity gate, floor only** (DECISIONS.md 2026-10-29, Gate 1 anchor): no minival
@@ -85,7 +98,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  █████░░░░░  7/14 tasks
+P1  ██████░░░░  9/14 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -197,14 +210,16 @@ as they are discovered.
 - [x] 1.7 `src/quant/export.py` + `rep_dataset.py` — clean rep, 300 samples — `58705ce`;
       red (ImportError) → green; fixed `rep_seed`, `int8` name for softmax, cleanrep kept
       in validation metrics (DECISIONS.md 2026-10-31, flagged for the user)
-- [ ] 1.8 INT8 PTQ, size and arena measured, `test_model_size`
-- [ ] 1.8b VWW test set: COCO2014 minival ids + the 0.5%-area person rule (arXiv:1906.05721,
+- [x] 1.8 INT8 PTQ, size and arena measured, `test_model_size` — `c2d07b5`; each arena attempt
+      runs in a child process because TFLM can crash (DECISIONS.md 2026-11-01)
+- [x] 1.8b VWW test set: COCO2014 minival ids + the 0.5%-area person rule (arXiv:1906.05721,
       `tensorflow/models@feec308`) — download in flight, then build + manifest; check
       minival ⊂ val2014; exclude Flickr-id overlap with the training frame, report count
       *Partial:* `scripts/build_vww_manifest.py` → `manifests/vww_minival_v1.json` built and
-      tested (minival ⊂ val2014 confirmed; frame overlap excluded and listed). Pending:
-      `val2014.zip` download + SHA-256 into `~/data/coco2014/SHA256SUMS`.
-- [ ] 1.9 Evaluated on **VWW test** (gated) and **Wake Vision test** (recorded)
+      tested (minival ⊂ val2014 confirmed; frame overlap excluded and listed). Closed 2026-11-01:
+      `val2014.zip` fetched, SHA-256 in `~/data/coco2014/SHA256SUMS`, `testzip` clean, every
+      manifest image present under the `val2014/` prefix.
+- [ ] 1.9 Evaluated on **VWW test** (gated) and **Wake Vision validation** (recorded)
 - [ ] 1.10 Gate 1 run, exit 0, tagged `phase-1-green`
 
 **Gate 1 command:** `make p1-gate`
@@ -265,7 +280,8 @@ as they are discovered.
 
 ## Task checkboxes — P5
 
-- [ ] 5.1 Unseal once; commit tagged `shift-unsealed`
+- [ ] 5.1 Unseal once: set `sealing.SHIFT_UNSEALED`, update `test_the_seal_is_closed_until_the_p5_commit`;
+      commit tagged `shift-unsealed`
 - [ ] 5.2 `src/evaluate.py` across all FP32 and INT8 artifacts
 - [ ] 5.3 `scripts/collect_results.py` → Tables 1, 2, 3, zero hand-typed metrics
       *Resequenced:* collector + results schema (`src/results.py`) green against synthetic

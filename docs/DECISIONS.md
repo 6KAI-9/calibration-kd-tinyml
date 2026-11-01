@@ -880,3 +880,116 @@ flagged for the user.
   `TFLITE_BUILTINS_INT8` only, int8 input and output.
 
 Invalidates: nothing (no model has been exported).
+
+---
+
+## 2026-11-01 — Gate 1 instruments (tasks 1.8, 1.9): TFLite Micro for the arena, results schema extended
+
+Convention decisions under §17; flagged for the user.
+
+- **Dependency: `tflite-micro`** — the only direct measure of the arena §12.1 requires, from
+  the §7 deployment runtime; no TensorFlow dependency. PyPI publishes dated dev wheels only,
+  so the exact version is pinned and locked.
+- **Arena = the smallest tensor arena with which the model allocates and invokes**, found by
+  bisection in `src/quant/footprint.py`. It includes the interpreter's recording allocator,
+  so it reads slightly above a bare production build.
+- **KB is decimal** (`bytes / 1000`), the stricter reading of §15's 325 KB limit: a pass holds
+  under either convention.
+- **Results schema gains cell `baseline` and precision `int8`.** Gate 1's artifacts sit outside
+  the grid and could not otherwise be recorded. `scripts/collect_results.py` groups by what
+  it finds, so a baseline scored on `wv_test` would form its own Table 1 row.
+- **`manifest_sha256` in a VWW result is the hash of `manifests/vww_minival_v1.json`**, the
+  manifest of the data that was scored.
+
+Invalidates: nothing (no model has been evaluated).
+
+**Open, for the user:** §14 P1 and §15 Gate 1 ask for a Wake Vision test number at P1, while
+§6.4 and CLAUDE.md seal `wv_test` until P5. `src/evaluate.py` reaches VWW test only until this
+is decided.
+
+---
+
+## 2026-11-01 — The seal is default-deny; P1 records Wake Vision validation, not test
+
+User decision, closing the question left open in the Gate 1 instruments entry above.
+
+**The contradiction.** §14 P1, §15 Gate 1 and CLAUDE.md asked for a Wake Vision test number at
+P1, while §6.4 and §1.1 seal `wv_test` until P5. The guard only blocked `train.py` and
+`sweep.py`, so an evaluator could have read the split without any error.
+
+**P1 records Wake Vision validation accuracy instead (user).** Its purpose is diagnostic: if the
+VWW floor fails, validation tells a domain gap (validation healthy, minival low) from a pipeline
+bug (both low). `src/gate1.py` prints it beside the floor. Its value cannot fail the gate; only
+its absence can, so "recorded" is enforced rather than assumed. §5.1, §14, §15 and CLAUDE.md are
+corrected in this commit.
+
+**Default-deny seal (user).** `require_unsealed` raises from every caller unless
+`SHIFT_UNSEALED` is set, replacing the `train.py`/`sweep.py` blocklist and its stack inspection.
+Conventions chosen under §17:
+
+- The flag is a committed constant in `src/data/sealing.py`, not an argument, environment
+  variable or CLI option, so opening the seal can only be a visible one-line diff. Only the P5
+  commit tagged `shift-unsealed` sets it. §6.4 had placed the flag in `evaluate.py`; the guard
+  cannot import that module (it would pull TF into the guard), so it moved.
+- The loader also checks each shard's own split in `make_dataset`, so a hand-built `Records`
+  naming another split cannot reach sealed pixels.
+- Tests of how the loader treats a sealed split once open set the flag with `monkeypatch`; their
+  assertions are unchanged. They run in the state P5 will run in. One of them reads the real
+  manifest's test labels to count N = 55,762, a count already fixed in the 2026-10-29 entry.
+
+**What the guard does not cover.** It guards the loader, the only code that reads image pixels.
+`scripts/build_manifest.py` read test labels and subgroup tags (never images) to build the
+locked manifest, and the Gate 0 audits read those columns from the manifest. Those are counts,
+not model outputs, and stay as they are. A script calling `polars` directly on a test shard
+would not be stopped by a Python guard; none exists.
+
+**After P5 the flag is open for every caller**, `train.py` included, because the blocklist is
+gone by request. No training is planned after P5; a late seed rerun would rely on `train_split`
+coming from the config.
+
+Invalidates: nothing (no model has been evaluated).
+
+---
+
+## 2026-11-01 — Training checkpoints every epoch and resumes byte-identically
+
+User decision, before the 50-epoch baseline. Conventions under §17:
+
+- **Layout.** `{out}/checkpoints/{stem}/epoch_NNN.keras` (weights and optimizer state) and
+  `epoch_NNN.json` (provenance and finished epochs). The JSON is written last and is the commit
+  point, both by atomic rename. Only the latest epoch is kept, which matters for P2's teachers.
+- **Running the same command resumes.** Seeds come from (run seed, epoch), and Keras restores the
+  optimizer, so the resumed run ends byte-identical to an unbroken one. Tested mid-stage, at a
+  stage boundary (where the recipe wants a fresh optimizer) and after a hard kill in a fresh
+  process.
+- **A resume is refused** if cell, seed, head, splits, manifest, TF version or config differ, or
+  if `src/`, `configs/`, `pyproject.toml` or `uv.lock` changed since the starting commit: one
+  model must not carry one SHA while trained by two versions of the code. Commits touching only
+  docs or tests may land during a run. History keeps the starting SHA and lists any resumes in
+  `resumed_after_epochs`.
+
+---
+
+## 2026-11-01 — TFLM probes run in their own process; the footprint test uses a trained student
+
+Found when the arena measurement first ran. TFLM killed the whole Python process in two ways:
+
+- **A very small arena segfaults** (seen at 0 and 16 bytes) rather than raising.
+- **An untrained student aborts at any arena size**, silently, while constructing the
+  interpreter. Untrained, its activations collapse with depth, so the converter emits
+  quantization scales near zero. After 30 training steps the smallest scale is several orders of
+  magnitude larger and the same architecture allocates and invokes. Ruled out on the way: TF in
+  the same process, op count, width, byte size, interpreter config, and the wheel version (every
+  wheel from 2026-09-30 on behaves the same; older ones did not import here).
+
+**Decisions.** `footprint.allocates_and_invokes` runs each attempt in a child
+(`src/quant/tflm_probe.py`), and a TFLM failure or a crash signal both mean "does not run". Any
+other child failure raises, so a broken instrument cannot read as a model that does not fit.
+`tests/test_model_size.py` measures a student trained for 30 steps, and asserts the untrained
+one is reported as not running. The bisection costs about one child per bit of the limit.
+
+**Consequence.** A network whose activations genuinely collapse would make `arena_bytes` raise
+at export. That is a true signal: such a model is not deployable on this runtime. Worth
+remembering when reading evidence collapse at P3.
+
+Invalidates: nothing (no model has been evaluated).
