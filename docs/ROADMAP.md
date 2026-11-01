@@ -482,6 +482,10 @@ Each cell × {FP32, full_int8, boundary_int8} × {clean, shift} × 3 seeds.
 seeds 1–3. Student seed s in C1/C2 distils from Teacher A seed s, and in C3/C4 from Teacher B seed
 s, so seed spread covers teacher-instance variance (DECISIONS.md 2026-11-02).
 
+**The teacher axis is a recipe.** It compares a "calibration-aware recipe" (focal loss plus ECE-based
+checkpoint selection) with standard CE selected on accuracy, so a gap between them is never
+attributed to focal loss alone.
+
 ---
 
 ## 11. QUANTIZATION PROTOCOL
@@ -707,9 +711,10 @@ the teacher axis show any signal before the full grid? Neither changes Gate 1.
 **Gate command:** `make p1-gate`
 
 ### P2 — Teachers and softmax KD
-3 Teacher A (CE) and 3 Teacher B (**focal loss**), seeds 1–3, each **checkpoint selected on
-validation adaptive-ECE**, subject to accuracy within 1.0% of the matched Teacher A seed. P2 compute
-is re-estimated once the first real teacher's epoch time is known. Label smoothing is out of the
+3 Teacher A (CE), seeds 1–3, each **checkpoint selected on best validation accuracy**. 3 Teacher B
+(**focal loss**), seeds 1–3, each **checkpoint selected on validation adaptive-ECE** within 1.0% of
+the matched Teacher A seed's accuracy. A seed s trains before B seed s, so selection runs online and
+no per-epoch weights are kept. P2 compute is re-estimated once the first real teacher's epoch time is known. Label smoothing is out of the
 main grid — label-smoothed teachers distil worse (Müller, Kornblith & Hinton, NeurIPS 2019),
 confounding "better calibrated" with "worse teacher"; at most an ablation. One hashed logit cache
 per teacher; no KD student trains until its cache hash checks out.
@@ -795,12 +800,12 @@ reported.
 
 | Check | Pass |
 | --- | --- |
-| Teacher selection | Every teacher seed selects by one rule: lowest validation adaptive-ECE, accuracy within 1.0% of the matched Teacher A seed (for A, of that seed's own best) |
-| Teacher separation | Mean Teacher B adaptive-ECE lower than mean Teacher A by ≥1.5 points across seeds, reported with spread. A gap that does not exceed the spread is inconclusive and does not pass |
+| Teacher selection | A seed s: best validation accuracy. B seed s: lowest validation adaptive-ECE within 1.0% of A seed s's selected accuracy |
+| Teacher separation (pre-registered) | Pass iff every B seed's adaptive-ECE is below every A seed's (complete rank separation, one-sided permutation p = 1/20 at 3 vs 3) **and** the mean gap is ≥1.5 points. Spread reported beside the gap |
 | KD works | C1 and C3 beat the P1 baseline |
 | Cache integrity | `test_logit_cache` and `test_logit_cache_hash` pass, for every teacher |
 
-**Loop-back.** Teacher B not better calibrated → sweep focal γ ∈ {1,2,3}, one γ across all seeds,
+**Loop-back.** Teacher B not separated → sweep focal γ, capped at {1,2,3}, one γ across all seeds,
 **re-select strictly on ECE**, re-cache. Selecting Teacher B on accuracy by habit destroys
 the horizontal axis of the grid and is the single easiest mistake in this project.
 Indistinguishable after a full sweep → §17 stop-and-ask.
@@ -845,7 +850,9 @@ Strictly in this order. Do not improvise a different one.
 4. Cells C2 and C3, collapsing to C1 vs C4
 5. Seeds, teacher and student alike — **last resort.** Below 3 student seeds the paper has no
    claim. Two teacher seeds per objective is the floor: student seed 3 then distils from teacher
-   seed 1, and results report the teacher count beside the spread.
+   seed 1, and results report the teacher count beside the spread. Teacher-axis claims are then
+   descriptive only, and the paper states why: complete separation at 2 vs 2 is p = 1/6, and the
+   reused teacher means the spread does not fully cover teacher variance.
 
 **Never cut:** the shift evaluation · the INT8 comparison · the `full_int8` variant.
 

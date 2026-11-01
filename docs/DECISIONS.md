@@ -1125,3 +1125,36 @@ checkpoint SHA and cache SHA (§8.1); `configs/experiment_schema.yaml` still nam
 `artifacts/teacher_b.keras` and changes at 2.2, since this entry is docs only.
 
 Invalidates: nothing (no teacher has been trained).
+
+---
+
+## 2026-11-02 — Teacher selection revised; Gate 2 separation pre-registered
+
+User decision. Revises the entry above. Its Gate 2 rule and its conventions 1, 2, 3 and 6 are
+superseded here; conventions 4, 5 and 7 are approved as written.
+
+**Teacher A is selected on best validation accuracy, as is standard.** Selecting the control on ECE
+would early-stop it into a calibrated teacher and shrink the gap being measured. Teacher B seed s
+takes the lowest validation adaptive-ECE among checkpoints within 1.0% of the accuracy of A seed s's
+selected checkpoint.
+
+**Paper framing.** The teacher axis is a "calibration-aware recipe" (focal loss plus ECE-based
+checkpoint selection) against standard CE selected on accuracy. The two differ in both respects, so
+a gap between them must not be attributed to focal loss alone.
+
+**Selection runs online; no per-epoch weight retention.** A seed s trains before B seed s. A keeps
+its best-accuracy checkpoint so far, and B knows its accuracy threshold before it starts. A B seed
+with no epoch inside the threshold has selected nothing, and goes to the γ loop-back. Selection
+state must survive a resume along with the rest of the checkpoint.
+
+**Gate 2 separation, pre-registered.** Pass if and only if both hold:
+- every B seed's selected adaptive-ECE is below every A seed's (complete rank separation, one-sided
+  permutation p = 1/20 at 3 vs 3);
+- the mean gap is at least 1.5 points.
+
+Spread is still reported beside the gap. The γ sweep is capped at {1,2,3}; still failing after that
+is §17 stop-and-ask.
+
+**At the two-teacher floor, teacher-axis claims are descriptive only.** Complete separation at 2 vs
+2 is p = 1/6, and reusing teacher seed 1 for student seed 3 means the spread does not fully cover
+teacher variance. The paper states both if the floor is used.

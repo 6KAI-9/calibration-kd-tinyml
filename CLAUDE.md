@@ -56,7 +56,8 @@ architecture.
 - **Teacher B is focal loss.** Label smoothing is out of the grid (at most an ablation).
 - **3 teachers per objective, paired with student seeds.** Student seed s distils from teacher seed
   s, so seed spread covers teacher-instance variance. 4 cells × 3 seeds; 2 teacher seeds is the
-  floor (DECISIONS.md 2026-11-02).
+  floor, where teacher-axis claims are descriptive only (DECISIONS.md 2026-11-02). The axis is a
+  "calibration-aware recipe" vs standard CE: never attribute a gap to focal loss alone.
 - **τ and λ_kd are chosen once, on C1, by validation NLL (never ECE)**, then fixed across
   all four cells. Per-cell tuning confounds the teacher axis with temperature.
 - **No pre-declared target.** No ">90% accuracy", no ">2 point ECE gain". A negative result
@@ -98,8 +99,8 @@ describe where you are, it's wrong.
   raises from every caller until `SHIFT_UNSEALED` is set, which only the P5 commit tagged
   `shift-unsealed` does. Do not add any other way to open it.
 - Never modify `manifests/splits_v1.json` after its hash is committed.
-- Never select a teacher checkpoint on accuracy — **strictly on validation adaptive-ECE**, within
-  1.0% of the matched Teacher A seed (§15 Gate 2).
+- Never select Teacher B on accuracy — **strictly on validation adaptive-ECE**, within 1.0% of the
+  matched Teacher A seed. Teacher A, the control, is selected on best validation accuracy (§15 Gate 2).
   Doing it by habit destroys the grid's horizontal axis.
 - Never report a calibration delta without its seed spread beside it.
 - Never pool shift deltas across subgroup axes — they slice different populations (§12.4).

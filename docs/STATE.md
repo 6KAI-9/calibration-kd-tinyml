@@ -232,12 +232,12 @@ as they are discovered.
 - [ ] 2.2 `src/models/teachers.py` — ResNet-50, gradient accumulation to effective batch ≥128;
       tested opt-out from the determinism flags that cannot reach student training
       (`test_teacher_flag_opt_out`); `teacher.seeds` in `configs/experiment_schema.yaml`
-- [ ] 2.3 3 Teacher A trained (standard CE), seeds 1–3; **re-estimate P2 compute from the first
-      real teacher's epoch time**; keep every epoch's weights until selection, then delete the rest;
-      select per DECISIONS.md 2026-11-02
+- [ ] 2.3 3 Teacher A trained (standard CE), seeds 1–3, each keeping its **best validation accuracy**
+      checkpoint online, with selection state surviving a resume; **re-estimate P2 compute from the
+      first real teacher's epoch time**
 - [ ] 2.4 `src/losses/focal.py` (label smoothing is out of the grid — ablation only)
-- [ ] 2.5 3 Teacher B (**focal**) trained, seeds 1–3; **each checkpoint selected on validation
-      adaptive-ECE**, accuracy within 1.0% of the matched Teacher A seed
+- [ ] 2.5 3 Teacher B (**focal**) trained, seeds 1–3, each after its matched A seed; **lowest validation
+      adaptive-ECE** within 1.0% of that A seed's selected accuracy, online
 - [ ] 2.6 One logit cache per teacher, checkpoint and cache hashed; `test_logit_cache` (100-sample
       spot check vs live forward pass); `test_logit_cache_hash`: a KD student refuses a mismatch
 - [ ] 2.7 `src/losses/kd.py` — softmax KD
