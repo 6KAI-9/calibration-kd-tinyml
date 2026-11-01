@@ -647,11 +647,14 @@ with a different seed differing. The configurations known now:
 | Configuration | Task |
 | --- | --- |
 | Softmax student | 1.6 |
-| ResNet-50 teacher, CE | 2.3 |
-| Focal loss teacher | 2.5 |
 | Softmax KD loss | 2.7 |
 | Evidential head, EDL loss | 1.6b and 3.1 |
 | Evidential KD | 3.2 |
+
+**Teachers are exempt** and train without the flags, which make ResNet-50 at 224 unusably slow
+(DECISIONS.md 2026-11-02). Their checkpoints and the logit cache are hashed and are the
+reproducibility boundary: students are bit-exact from the hashed cache, and retraining a teacher is
+reproducible within tolerance.
 
 A configuration the script cannot yet express means extending the script within that task, not
 skipping it. The flags turn off XLA's timing-based autotuning, so an idle GPU is the normal case.

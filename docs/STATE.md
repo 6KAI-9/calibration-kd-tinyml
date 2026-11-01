@@ -12,15 +12,15 @@ at `28e7d5b`.
 
 **Determinism flags accepted (user, DECISIONS.md 2026-11-01).** Next: the user starts 1.6.
 
-**Open for P2, before 2.2/2.3: ResNet-50 at 224 is extremely slow or stalled under the determinism
-flags.** 22 steps did not finish within a 240 s limit, and `python -m src.throughput` ran over two
-hours in that stage before being stopped (it never finishes as written). Unknown whether this is
-compile time or step time. It may decide whether the flags can serve the teachers; if not, the
-agreed fallback in DECISIONS.md 2026-11-01 applies. The student is unaffected.
+**P2 teacher plan decided (DECISIONS.md 2026-11-02):** teachers train without the determinism
+flags; hashed checkpoints and logit cache are the boundary. 2.2 must add a deliberate way to run
+without the flags; `python -m src.throughput` still stalls on its ResNet-50 stage until then.
+
+**While the baseline trains:** do not modify this checkout. Parallel work goes in
+`../ckd-worktree`, CPU-only.
 
 **Then, in order:**
-1. 1.6 FP32 baseline: the user runs it under `nohup` (`python -u -m src.train --cell baseline
-   --head softmax`; the same command resumes). Then
+1. 1.6 FP32 baseline: the user runs `make train-baseline` (the same target resumes). Then
    `python -m src.quant.export artifacts/baseline_s1_fp32.keras --cell baseline --seed 1`.
 2. `python -m src.evaluate` on both artifacts, on `vww_test` and with `--split wv_validation`,
    then `make p1-gate`.

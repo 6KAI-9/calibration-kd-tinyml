@@ -1034,3 +1034,44 @@ first real run, as part of its task's acceptance test.
 bit-exact training determinism only, keep the byte-identical data pipeline, and treat
 reproducibility as "within seed tolerance", relying on the 3-5 seeds the design already requires.
 That would need its own ADR.
+
+---
+
+## 2026-11-02 — Teachers train without the determinism flags; hashed artifacts are the boundary
+
+User decision, recorded before task 2.2.
+
+**Decision.** Teachers train with `TF_CUDNN_DETERMINISTIC` and `--xla_gpu_deterministic_ops` off,
+autotuning on. Teacher checkpoints and the logit cache are hashed and become the reproducibility
+boundary. Student runs stay bit-exact from the hashed cache, and seed variance is measured on
+students, so teacher-run variance never enters it. Retraining a teacher is "reproducible within
+tolerance", not byte-identical.
+
+**Evidence.** ResNet-50 at 224, batch 32, on synthetic data, TF 2.21 (one short timed run each):
+
+| Flags | First 2 steps incl. compile | 20 steps |
+| --- | --- | --- |
+| None | 37 s | 3.0 s |
+| `TF_CUDNN_DETERMINISTIC` only | 34 s | 3.0 s |
+| Both | 499 s | Not finished when the 600 s limit ended the run |
+
+So the XLA flag is the cause, in both compile and step time, and cuDNN determinism costs nothing
+here. **Not separated:** whether autotuning being off is what costs this, as the user expects and
+as is likely, or the deterministic kernel lowerings the same flag enforces. No deeper XLA
+debugging, by decision: the plan holds either way.
+
+**What 2.2 must do.** `src/__init__.py` and `scripts/env.sh` set both flags for everything today,
+so the teacher entry point needs a deliberate, tested way to run without them, chosen at 2.2. It
+must not weaken the flags for students: student training must keep refusing to run without them.
+
+**Consequences.**
+- §13.6: teachers leave the two-process check; a teacher task instead records the hashes of its
+  checkpoint and logit cache. Student configurations, including every KD one, still pass it.
+- A KD student run must verify the cache hash before training, or it is not bit-exact from
+  anything. This belongs to 2.6.
+- **Limitation for the paper:** the grid trains one teacher per axis. Seed variance on students says
+  nothing about how much a retrained teacher would differ, so an A-vs-B difference rests on one
+  training run of each and its seed spread does not bound teacher-run variance. Earlier designs
+  had this too; it is stated here because the boundary now makes it explicit.
+
+Invalidates: nothing (no teacher has been trained).

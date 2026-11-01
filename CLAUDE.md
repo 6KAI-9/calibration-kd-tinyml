@@ -116,7 +116,8 @@ describe where you are, it's wrong.
   against a refactor silently rewriting history); determinism check exits 0.
 - **Every new training configuration passes `scripts/verify_training_determinism.py` before
   its first real run**, as part of that task's acceptance test (§13.6): `enable_op_determinism`
-  is gone, and this check replaces its guard.
+  is gone, and this check replaces its guard. Teachers are exempt: they train without the flags,
+  and their hashed checkpoints and logit cache are the reproducibility boundary.
 - Coverage floor: **100% on `src/metrics/`** or the build fails — a bug there doesn't crash,
   it produces a wrong paper. 90% on `src/losses/`, 70% elsewhere.
 - Full gate: `make ci` = `ruff check` → `ruff format --check` → `mypy src/metrics src/losses`
@@ -128,6 +129,10 @@ describe where you are, it's wrong.
 `make p2-gate` · `make p3-gate` · `make p4-gate` · `make p5-gate` · `make tables` · `make ci`
 
 ## Conventions
+
+- **While a training run is active, do not modify the main checkout.** Parallel work goes in a
+  separate git worktree (e.g. `../ckd-worktree`) and is CPU-only, with no TensorFlow on the GPU. A
+  change under `src/`, `configs/` or the lockfile breaks resume.
 
 - Python 3.12, `uv` + `pyproject.toml` + `uv.lock`. Polars for tabular; Pandas only at
   boundaries.
