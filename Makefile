@@ -7,7 +7,9 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eo pipefail -c
 ENV := source scripts/env.sh &&
 
-.PHONY: setup manifest audit-subgroups determinism p0 p1-gate ci metrics check-numbers
+.PHONY: setup manifest audit-subgroups determinism p0 p1-gate ci metrics check-numbers train-baseline
+
+BASELINE_LOG := artifacts/baseline_s1_fp32.log
 
 ## Install the locked environment.
 setup:
@@ -36,6 +38,15 @@ p0:
 	$(ENV) python -m pytest -q tests/test_manifest* tests/test_sealing* tests/test_tflite_ops.py \
 		tests/test_subgroup_counts.py tests/test_split_arithmetic.py
 	$(ENV) python scripts/verify_determinism.py
+
+## Task 1.6: start the FP32 baseline under nohup. Run it again to resume after a crash. It refuses
+## a second copy and uncommitted training code; survives this shell, not a WSL shutdown.
+train-baseline:
+	@if pgrep -f '[s]rc.train --cell baseline' > /dev/null; then echo "already running; log: $(BASELINE_LOG)"; exit 1; fi
+	@if [ -n "$$(git status --porcelain -- src configs pyproject.toml uv.lock)" ]; then echo "commit the training code first"; exit 1; fi
+	@source scripts/env.sh; nohup python -u -m src.train --cell baseline --head softmax --seed 1 < /dev/null >> $(BASELINE_LOG) 2>&1 & echo "started, pid $$!"; sleep 20; kill -0 $$! 2> /dev/null || { echo "it died at startup; log: $(BASELINE_LOG)"; exit 1; }
+	@echo "log: $(BASELINE_LOG)"
+	@echo "watch it with: tail -f $(BASELINE_LOG)"
 
 ## Gate 1 (§15): the footprint and evaluator tests, then the decision from results files.
 p1-gate:
