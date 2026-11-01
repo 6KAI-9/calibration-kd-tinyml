@@ -25,7 +25,9 @@ def _recipe() -> str:
 
 def test_it_runs_the_baseline_under_nohup_with_the_flags_set_up() -> None:
     recipe = _recipe()
-    assert "nohup python -u -m src.train --cell baseline --head softmax --seed 1" in recipe
+    assert (
+        "nohup python -u -m src.train --cell baseline --head softmax --seed 1" in recipe
+    )
     assert "source scripts/env.sh" in recipe
 
 
