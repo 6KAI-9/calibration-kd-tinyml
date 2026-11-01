@@ -72,7 +72,8 @@ describe where you are, it is wrong.
   patterns and fails the build. This rule exists because this project was nearly started on
   three fabricated accuracy figures — see §2.3.
 - **Never touch a sealed split.** `wv_test` and every `wv_test_*` slice are sealed until P5.
-  The loader raises from `train.py` and `sweep.py`. Do not add a bypass flag.
+  The loader raises from every caller until `SHIFT_UNSEALED` is set, which only the P5 commit
+  tagged `shift-unsealed` does. No argument, environment variable or CLI option opens it.
 - Never modify `manifests/splits_v1.json` after its hash is committed.
 - Never `git commit --no-verify`. Never force-push `main`.
 - Never add a dependency without a one-line justification in `docs/DECISIONS.md`.
@@ -200,7 +201,8 @@ disqualified regardless of its effect on accuracy.
 
 Consequence: no published MobileNetV1 ×0.25 number exists on Wake Vision. The only V1 ×0.25
 anchor is MLPerf Tiny's ~86% on VWW. Gate 1 is therefore defined on **VWW test**, and the
-Wake Vision test number is recorded but not gated on the first run.
+Wake Vision **validation** number is recorded but not gated on the first run: `test` stays
+sealed until P5 (§6.4).
 
 ### 5.2 Two decisions, not one — resolved 2026-10-28, figures corrected same day
 
@@ -275,10 +277,10 @@ globbing anywhere in `src/data/`.
 
 ### 6.4 Sealing
 
-`src/data/sealing.py` raises `RuntimeError` when any entry of `sealed_splits` is requested
-from a call stack containing `train.py` or `sweep.py`. Tested by `test_sealing_raises`.
-Unsealing happens once, at P5, by a single explicit flag in `evaluate.py` — and the commit
-that does it is tagged `shift-unsealed`.
+`src/data/sealing.py` is default-deny: any request for an entry of `sealed_splits` raises
+`RuntimeError` from every caller, `evaluate.py` included. The loader also checks each shard's
+own split. Tested by `test_sealing_raises`. Unsealing happens once, at P5, by a single committed
+flag, `SHIFT_UNSEALED` in `sealing.py`, and the commit that sets it is tagged `shift-unsealed`.
 
 ---
 
@@ -588,7 +590,7 @@ are out of the check's scope by design (DECISIONS.md).
 
 | # | Behaviour | Test |
 | --- | --- | --- |
-| 1 | Sealed split raises from train path | `test_sealing_raises` |
+| 1 | Sealed split raises from every caller | `test_sealing_raises` |
 | 2 | Manifest hash matches config | `test_manifest_hash` |
 | 3 | Lighting slices sum to 18,582 | `test_split_arithmetic` |
 | 4 | Subgroup counts match §21 | `test_subgroup_counts` |
@@ -646,7 +648,8 @@ build on them.
 
 ### P1 — Baseline (the gate everything rests on)
 Data pipeline from manifest. FP32 MobileNetV1 ×0.25 on `train_quality`. INT8 PTQ. Evaluate
-on VWW test **and** Wake Vision test.
+on VWW test **and** Wake Vision validation. Validation is recorded, not gated: if the VWW floor
+fails, it tells a domain gap (validation healthy, VWW low) from a pipeline bug (both low).
 
 **Carries the second half of the determinism check.** P0's `verify_determinism.py` covers
 GPU kernel determinism only — the input pipeline did not exist when it was written. The
@@ -705,7 +708,7 @@ against it** (§3).
 | Check | Pass |
 | --- | --- |
 | Manifest integrity | `shasum -a 256` matches config |
-| Sealing | Sealed split request from `train.py` raises |
+| Sealing | Sealed split request from any caller raises |
 | Op support | Both head variants → pure INT8, zero `SELECT_TF_OPS` |
 | Subgroup audit | Reproduces §21 counts exactly |
 | Split arithmetic | Lighting slices sum to 18,582 |
@@ -736,7 +739,7 @@ reported.
 | Hard floor | FP32 VWW test (minival, after Flickr-overlap exclusion) ≥ **80.0%** (MLPerf Tiny closed-division target). Below this the pipeline is broken, not underperforming. |
 | INT8 drop | < 1.5% absolute vs FP32 |
 | Size | ≤ **325 KB** |
-| Wake Vision test | **Recorded, not gated** — no published V1 ×0.25 number exists |
+| Wake Vision validation | **Recorded, not gated** — no published V1 ×0.25 number exists; `test` stays sealed until P5. Separates a domain gap (validation healthy, VWW low) from a pipeline bug (both low). |
 
 **Loop-back**, in order of likelihood:
 1. Person-area threshold mismatch between Wake Vision and VWW labelling conventions — you are

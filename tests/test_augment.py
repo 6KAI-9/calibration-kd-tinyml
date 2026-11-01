@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 import tensorflow as tf
 
-from src.data import augment, loader
+from src.data import augment, loader, sealing
 from tests.test_loader import TEST_0, TRAIN_0, TRAIN_1, _fixture, _manifest
 
 SEEDS = range(40)
@@ -165,7 +165,10 @@ def test_augment_config_without_a_seed_is_refused(tmp_path: Path) -> None:
         _bytes(tmp_path, [0, 1, 0, 1], None)
 
 
-def test_evaluation_split_is_never_augmented(tmp_path: Path) -> None:
+def test_evaluation_split_is_never_augmented(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sealing, "SHIFT_UNSEALED", True)  # as at P5
     fixture = _fixture(tmp_path, {TEST_0: ([0, 255], [1, 0])})
     manifest = _manifest(fixture)
     records = loader.split_records(manifest, "wv_test", drop_unlabelled=True)

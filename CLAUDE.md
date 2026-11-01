@@ -41,7 +41,8 @@ architecture.
   Hugging Face mirror, 104,020 images (§5.2; full split never required by Gate 1). **`train_large` is banned**
   (15.2%) — label noise corrupts a calibration measurement far worse than an accuracy one.
 - **Gate 1 is anchored on the VWW test set**, because no published MobileNetV1 ×0.25 number
-  exists for Wake Vision. The Wake Vision test number is recorded, not gated, on first run.
+  exists for Wake Vision. The Wake Vision **validation** number is recorded, not gated, on
+  first run; `test` stays sealed until P5.
 - **Evidence activation is ReLU.** Not softplus, not exp — ReLU is piecewise linear and
   quantizes cleanly, removing most of the INT8 lookup-table hazard before engineering.
 - **Both INT8 head variants ship.** `full_int8` (whole head quantized — the honest deployed
@@ -91,7 +92,8 @@ describe where you are, it's wrong.
   exists because the project was nearly started on three fabricated accuracy figures (§2.3).
 - **Never cite a reference number from memory.** §21 or the primary source, nothing else.
 - **Never touch a sealed split.** `wv_test` and `wv_test_*` are sealed until P5; the loader
-  raises from `train.py`/`sweep.py`. Do not add a bypass flag.
+  raises from every caller until `SHIFT_UNSEALED` is set, which only the P5 commit tagged
+  `shift-unsealed` does. Do not add any other way to open it.
 - Never modify `manifests/splits_v1.json` after its hash is committed.
 - Never select Teacher B on accuracy — **strictly on validation adaptive-ECE** (§15 Gate 2).
   Doing it by habit destroys the grid's horizontal axis.

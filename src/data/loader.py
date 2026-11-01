@@ -8,8 +8,8 @@ locked in ``configs/experiment_schema.yaml`` before anything is read.
 Labels. Every ``person`` label must be 0 or 1. The release marks an unlabelled record with
 -1; the training path rejects it outright. Dropping it is possible only on a sealed split,
 at evaluation time, and is logged with a count (user decision 2026-10-29: the one -1 test
-record is filtered, test N = 55,762). Sealed splits cannot be requested from ``train.py``
-or ``sweep.py`` at all (``src/data/sealing.py``), so the training path can never filter.
+record is filtered, test N = 55,762). A sealed split raises from every caller until P5
+(``src/data/sealing.py``), by requested name here and by shard path in ``make_dataset``.
 
 Preprocessing (§6.2): decode to RGB, resize to ``resolution x resolution`` (bilinear,
 antialiased), map ``[0, 255] -> [-1, 1]``. Augmentation is task 1.2 and lives elsewhere.
@@ -92,7 +92,7 @@ def split_records(
 ) -> Records:
     """Validated records of config split ``split`` (e.g. ``wv_train_quality``).
 
-    Raises ``RuntimeError`` for a sealed split requested from the train path, and
+    Raises ``RuntimeError`` for a sealed split while the seal is closed, and
     ``ValueError`` for an unknown split or any label outside {0, 1} that is not filtered.
     """
     require_unsealed(split)
@@ -143,6 +143,15 @@ def _order(records: Records, shuffle_seed: int | None) -> list[np.ndarray]:
     return [rng.permutation(groups[shards[i]]) for i in rng.permutation(len(shards))]
 
 
+def _require_shards_unsealed(manifest: dict[str, Any], records: Records) -> None:
+    """Check each shard's own split, whatever ``records`` calls itself."""
+    names = {split: config for config, split in SPLITS.items()}
+    for shard in set(records.shard.tolist()):
+        path = Path(manifest["source"]["shards"][shard]["path"])
+        split = path.name.split("-")[0]
+        require_unsealed(names.get(split, split))
+
+
 def _shard_images(manifest: dict[str, Any], data_dir: Path, shard: int) -> pl.Series:
     """The encoded images of manifest shard ``shard``, after checking its size."""
     source = manifest["source"]["shards"][shard]
@@ -176,6 +185,7 @@ def make_dataset(
             )
         if augment_seed is None:
             raise ValueError("augment_config needs an augment_seed")
+    _require_shards_unsealed(manifest, records)
     order = _order(records, shuffle_seed)
 
     def generate() -> Iterator[tuple[bytes, int]]:

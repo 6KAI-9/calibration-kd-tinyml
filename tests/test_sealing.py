@@ -1,7 +1,8 @@
-"""Acceptance tests for ROADMAP §6.4 / §13.1 row 1: sealed splits raise from the train path.
+"""Acceptance tests for ROADMAP §6.4 / §13.1 row 1: the seal is default-deny.
 
-The guard is exercised from real ``train.py`` / ``sweep.py`` / ``evaluate.py`` scripts run
-as subprocesses, so the call stack it inspects is the genuine article, not a mock.
+A sealed split raises from every caller until ``SHIFT_UNSEALED`` is set, which only the P5
+commit tagged ``shift-unsealed`` does. Callers run as real subprocess scripts, so no entry
+point can be special-cased by name without a test here failing.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from src.data import sealing
 from src.data.sealing import is_sealed, require_unsealed
 
 REPO = Path(__file__).resolve().parents[1]
@@ -51,7 +53,10 @@ def _run_script(
     )
 
 
-@pytest.mark.parametrize("entry", ["train.py", "sweep.py"])
+ANY_CALLER = ["train.py", "sweep.py", "evaluate.py", "notebook.py"]
+
+
+@pytest.mark.parametrize("entry", ANY_CALLER)
 @pytest.mark.parametrize("split", ["wv_test", "wv_test_lighting", "wv_test_age"])
 def test_sealing_raises(tmp_path: Path, entry: str, split: str) -> None:
     result = _run_script(tmp_path, entry, split, via_helper=False)
@@ -60,9 +65,9 @@ def test_sealing_raises(tmp_path: Path, entry: str, split: str) -> None:
     assert split in result.stderr
 
 
-@pytest.mark.parametrize("entry", ["train.py", "sweep.py"])
+@pytest.mark.parametrize("entry", ANY_CALLER)
 def test_sealing_raises_through_intermediate_module(tmp_path: Path, entry: str) -> None:
-    """The guard checks the whole call stack, not just its immediate caller."""
+    """Routing the request through a helper changes nothing."""
     result = _run_script(tmp_path, entry, "wv_test_distance", via_helper=True)
     assert result.returncode != 0
     assert "RuntimeError" in result.stderr
@@ -73,10 +78,26 @@ def test_train_path_may_read_unsealed_splits(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
 
 
-def test_non_train_entry_point_is_not_blocked(tmp_path: Path) -> None:
-    """evaluate.py is where P5 unseals; the guard itself only polices train/sweep."""
-    result = _run_script(tmp_path, "evaluate.py", "wv_test", via_helper=True)
-    assert result.returncode == 0, result.stderr
+def test_the_seal_is_closed_until_the_p5_commit() -> None:
+    """Flipping this is the P5 commit tagged ``shift-unsealed``, and nothing before it."""
+    assert sealing.SHIFT_UNSEALED is False
+
+
+def test_the_flag_opens_every_sealed_split(monkeypatch: pytest.MonkeyPatch) -> None:
+    """P5 needs the open path to work; the flag is read at call time."""
+    monkeypatch.setattr(sealing, "SHIFT_UNSEALED", True)
+    for split in ("wv_test", "wv_test_lighting"):
+        require_unsealed(split)
+
+
+def test_the_environment_cannot_open_the_seal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The flag is committed code: only a commit changes it, never the shell."""
+    monkeypatch.setenv("SHIFT_UNSEALED", "1")
+    result = _run_script(tmp_path, "evaluate.py", "wv_test", via_helper=False)
+    assert result.returncode != 0
+    assert "RuntimeError" in result.stderr
 
 
 def test_every_configured_sealed_split_is_sealed() -> None:

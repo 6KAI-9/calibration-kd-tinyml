@@ -1,13 +1,14 @@
-"""Sealing guard for the shift-evaluation splits (ROADMAP §6.4).
+"""Sealing guard for the shift-evaluation splits (ROADMAP §6.4). Default-deny.
 
-``wv_test`` and every ``wv_test_*`` slice stay sealed until P5. Any request for one from a
-call stack that contains ``train.py`` or ``sweep.py`` raises ``RuntimeError``. There is
-deliberately no bypass argument (§1.1); unsealing happens once, in ``evaluate.py``.
+``wv_test`` and every ``wv_test_*`` slice stay sealed until P5. A request for one raises
+``RuntimeError`` from every caller, whoever asks and however it is routed, until
+``SHIFT_UNSEALED`` is set. That flag is committed code on purpose: there is no argument,
+environment variable or CLI option that opens the seal, so opening it is a visible one-line
+diff, made once, by the P5 commit tagged ``shift-unsealed`` (DECISIONS.md 2026-11-01).
 """
 
 from __future__ import annotations
 
-import traceback
 from functools import cache
 from pathlib import Path
 
@@ -15,7 +16,7 @@ import yaml
 
 SCHEMA = Path(__file__).resolve().parents[2] / "configs" / "experiment_schema.yaml"
 SEALED_PREFIX = "wv_test"
-GUARDED_ENTRY_POINTS = frozenset({"train.py", "sweep.py"})
+SHIFT_UNSEALED = False  # set only by the P5 commit tagged shift-unsealed
 
 
 @cache
@@ -39,17 +40,9 @@ def is_sealed(split: str) -> bool:
 
 
 def require_unsealed(split: str) -> None:
-    """Raise ``RuntimeError`` if a sealed ``split`` is requested from the train path.
-
-    The whole call stack is inspected, so routing the request through a helper module
-    does not get around the guard.
-    """
-    if not is_sealed(split):
-        return
-    callers = {Path(frame.filename).name for frame in traceback.extract_stack()}
-    guarded = sorted(callers & GUARDED_ENTRY_POINTS)
-    if guarded:
+    """Raise ``RuntimeError`` if ``split`` is sealed and the seal has not been opened."""
+    if is_sealed(split) and not SHIFT_UNSEALED:
         raise RuntimeError(
-            f"split {split!r} is sealed until P5 (ROADMAP §6.4) and was requested from "
-            f"{', '.join(guarded)}"
+            f"split {split!r} is sealed until P5 (ROADMAP §6.4); only the commit tagged "
+            "shift-unsealed opens it"
         )

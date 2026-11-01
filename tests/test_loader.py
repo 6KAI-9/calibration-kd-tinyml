@@ -25,7 +25,7 @@ import polars as pl
 import pytest
 import tensorflow as tf
 
-from src.data import loader
+from src.data import loader, sealing
 
 REPO = Path(__file__).resolve().parents[1]
 BUILDER = REPO / "scripts" / "build_manifest.py"
@@ -95,6 +95,12 @@ def _manifest(fixture: tuple[Path, str]) -> dict[str, Any]:
     return loader.read_manifest(path, expected_sha256=sha)
 
 
+@pytest.fixture
+def unsealed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The state P5 runs in, for tests of how the loader treats a sealed split once open."""
+    monkeypatch.setattr(sealing, "SHIFT_UNSEALED", True)
+
+
 # --- manifest integrity ---
 
 
@@ -117,6 +123,7 @@ def test_train_records_carry_manifest_labels(clean: tuple[Path, str]) -> None:
     assert records.n_dropped == 0
 
 
+@pytest.mark.usefixtures("unsealed")
 def test_unlabelled_record_is_rejected_by_default(clean: tuple[Path, str]) -> None:
     with pytest.raises(ValueError, match="label"):
         loader.split_records(_manifest(clean), "wv_test")
@@ -128,6 +135,7 @@ def test_unlabelled_training_record_is_rejected(tmp_path: Path) -> None:
         loader.split_records(_manifest(fixture), "wv_train_quality")
 
 
+@pytest.mark.usefixtures("unsealed")
 def test_label_outside_the_binary_set_is_rejected_even_when_filtering(
     tmp_path: Path,
 ) -> None:
@@ -136,6 +144,7 @@ def test_label_outside_the_binary_set_is_rejected_even_when_filtering(
         loader.split_records(_manifest(fixture), "wv_test", drop_unlabelled=True)
 
 
+@pytest.mark.usefixtures("unsealed")
 def test_evaluation_filter_drops_the_sentinel_with_a_logged_count(
     clean: tuple[Path, str], caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -158,6 +167,7 @@ def test_unknown_split_is_refused(clean: tuple[Path, str]) -> None:
         loader.split_records(_manifest(clean), "wv_train_large")
 
 
+@pytest.mark.usefixtures("unsealed")
 def test_real_test_split_evaluates_on_55762_records() -> None:
     """User decision 2026-10-29: the one unlabelled test record is filtered; N = 55,762."""
     records = loader.split_records(
@@ -173,7 +183,7 @@ def test_real_training_splits_load_without_filtering(split: str, n: int) -> None
     assert loader.split_records(loader.read_manifest(), split).labels.size == n
 
 
-# --- sealing: the loader refuses shift-test splits on the train path ---
+# --- sealing: the loader refuses shift-test splits from every caller ---
 
 
 def _run_as(tmp_path: Path, entry: str, split: str) -> subprocess.CompletedProcess[str]:
@@ -194,14 +204,28 @@ def _run_as(tmp_path: Path, entry: str, split: str) -> subprocess.CompletedProce
     )  # fmt: skip
 
 
-@pytest.mark.parametrize("entry", ["train.py", "sweep.py"])
+@pytest.mark.parametrize("entry", ["train.py", "sweep.py", "evaluate.py", "other.py"])
 @pytest.mark.parametrize("split", ["wv_test", "wv_test_lighting_dark"])
-def test_sealed_split_raises_from_the_train_path(
+def test_sealed_split_raises_from_any_caller(
     tmp_path: Path, entry: str, split: str
 ) -> None:
     result = _run_as(tmp_path, entry, split)
     assert result.returncode != 0
     assert "RuntimeError" in result.stderr and "sealed" in result.stderr
+
+
+def test_records_relabelled_as_another_split_cannot_read_sealed_pixels(
+    clean: tuple[Path, str], tmp_path: Path
+) -> None:
+    """The shard's own split is checked, so a hand-built ``Records`` is no way around."""
+    manifest = _manifest(clean)
+    index = [s["path"] for s in manifest["source"]["shards"]].index(TEST_0)
+    forged = loader.Records(
+        split="wv_validation", shard=np.array([index]), row=np.array([0]),
+        labels=np.array([1], dtype=np.int32), n_dropped=0,
+    )  # fmt: skip
+    with pytest.raises(RuntimeError, match="sealed"):
+        loader.make_dataset(manifest, forged, tmp_path, 96, batch_size=1)
 
 
 # --- preprocessing: §6.2, deterministic ---
