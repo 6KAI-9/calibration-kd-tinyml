@@ -12,6 +12,12 @@ at `28e7d5b`.
 
 **Determinism flags accepted (user, DECISIONS.md 2026-11-01).** Next: the user starts 1.6.
 
+**Open for P2, before 2.2/2.3: ResNet-50 at 224 is extremely slow or stalled under the determinism
+flags.** 22 steps did not finish within a 240 s limit, and `python -m src.throughput` ran over two
+hours in that stage before being stopped (it never finishes as written). Unknown whether this is
+compile time or step time. It may decide whether the flags can serve the teachers; if not, the
+agreed fallback in DECISIONS.md 2026-11-01 applies. The student is unaffected.
+
 **Then, in order:**
 1. 1.6 FP32 baseline: the user runs it under `nohup` (`python -u -m src.train --cell baseline
    --head softmax`; the same command resumes). Then
