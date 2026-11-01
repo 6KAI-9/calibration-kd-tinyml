@@ -123,6 +123,7 @@ def test_the_resume_log_does_not_make_it_another_run() -> None:
         {"tf_version": "2.22.0"},
         {"splits": ["wv_train_quality", "wv_test"]},
         {"config": {"batch_size": 64}},
+        {"determinism": {"XLA_FLAGS": ""}},
     ],
 )
 def test_another_run_is_refused(change: dict[str, Any]) -> None:

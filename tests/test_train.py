@@ -111,6 +111,8 @@ def test_history_records_provenance(
     )
     assert len(prov["git_commit"]) == 40 and len(prov["manifest_sha256"]) == 64
     assert prov["tf_version"] and prov["config"]["batch_size"] == 4
+    assert prov["determinism"]["TF_CUDNN_DETERMINISTIC"] == "1"
+    assert "--xla_gpu_deterministic_ops=true" in prov["determinism"]["XLA_FLAGS"]
 
 
 def test_training_is_byte_deterministic_end_to_end(

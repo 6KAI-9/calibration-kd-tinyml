@@ -2,13 +2,16 @@
 
 Trains a small MobileNet-style network (depthwise conv, batch norm, ReLU, dense) for a few
 optimizer steps, twice, from scratch at one seed, and asserts the resulting weights are
-byte-identical. If this fails, nothing downstream is reproducible.
+byte-identical, under the flags in ``scripts/env.sh``. If this fails, nothing downstream is
+reproducible. ``scripts/verify_training_determinism.py`` is the same claim across processes on
+real shards.
 
 Exit code 0 on identical weights, 1 otherwise.
 """
 
 from __future__ import annotations
 
+import os
 import sys
 
 import keras
@@ -44,7 +47,6 @@ def train_steps(seed: int, steps: int) -> list[np.ndarray]:
     """
     keras.backend.clear_session()
     keras.utils.set_random_seed(seed)
-    tf.config.experimental.enable_op_determinism()
 
     rng = np.random.default_rng(seed)
     images = rng.uniform(-1.0, 1.0, size=(steps * BATCH, RES, RES, 3)).astype(
@@ -64,6 +66,9 @@ def train_steps(seed: int, steps: int) -> list[np.ndarray]:
 
 def main() -> int:
     """Run training twice at one seed and report whether the weights match exactly."""
+    if "--xla_gpu_deterministic_ops=true" not in os.environ.get("XLA_FLAGS", ""):
+        print("FAIL: determinism flags are not set; source scripts/env.sh first")
+        return 1
     gpus = tf.config.list_physical_devices("GPU")
     print(f"tf {tf.__version__}  devices: {[g.name for g in gpus] or ['CPU only']}")
 

@@ -1,6 +1,7 @@
 """Is training limited by the input pipeline or the GPU? Measured before committing to a run.
 
-Four rates, in images per second, on real shards with op determinism on, as in training:
+Four rates, in images per second, on real shards under the flags training runs with
+(``src/determinism.py``):
 
 * ``shard_read``: parquet load and per-row access, with no decode (the generator's own cost).
 * ``input``: the real augmented training pipeline (read, decode, crop, flip, batch), no model.
@@ -174,7 +175,7 @@ def end_to_end_rate(
     model.fit(dataset.take(WARMUP_STEPS), epochs=1, verbose=0)
     steps = images // batch_size
     start = time.perf_counter()
-    model.fit(dataset.skip(WARMUP_STEPS).take(steps), epochs=1, verbose=0)
+    model.fit(dataset.take(steps), epochs=1, verbose=0)
     return Timed(steps * batch_size, time.perf_counter() - start)
 
 
@@ -207,7 +208,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     keras.utils.set_random_seed(args.seed)
-    tf.config.experimental.enable_op_determinism()
     manifest = loader.read_manifest()
     records = loader.split_records(manifest, TRAIN_SPLIT)
     batch = train.TrainConfig.from_schema().batch_size

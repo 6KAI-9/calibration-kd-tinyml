@@ -7,8 +7,9 @@ reference recompiles the model for each stage (DECISIONS.md 2026-10-29 amendment
 
 Determinism: initial weights are a function of the seed (``src/models/student.py``); each
 epoch's read order and augmentation come from seeds derived from (run seed, epoch)
-(``epoch_seeds``); GPU kernels run with op determinism enabled. Same seed ⇒ byte-identical
-trained weights (tested).
+(``epoch_seeds``); GPU kernels run under the flags in ``src/determinism.py``. Same seed ⇒
+byte-identical trained weights (tested, and ``scripts/verify_training_determinism.py`` on real
+shards).
 
 Every finished epoch is checkpointed under ``{out}/checkpoints/{stem}/`` (``src/checkpoint.py``),
 and running the same command again continues from the latest one. Because the seeds depend only
@@ -35,7 +36,7 @@ import numpy as np
 import tensorflow as tf
 import yaml
 
-from src import checkpoint
+from src import checkpoint, determinism
 from src.data import loader
 from src.data.augment import AugmentConfig
 from src.models.student import RESOLUTION, build_student
@@ -140,7 +141,6 @@ def run_training(
             f"head {head!r}: evidential training needs the EDL loss (task 3.1)"
         )
     keras.utils.set_random_seed(seed)
-    tf.config.experimental.enable_op_determinism()
     stem = f"{cell}_s{seed}_fp32"
     config = asdict(cfg)
     config["stages"] = list(config["stages"])  # JSON-native: return equals the file
@@ -148,6 +148,7 @@ def run_training(
         "cell": cell, "seed": seed, "head": head, "precision": "fp32",
         "splits": list(splits), "manifest_sha256": manifest_sha256(manifest),
         "git_commit": _git_sha(), "tf_version": tf.__version__, "config": config,
+        "determinism": determinism.describe(),
     }  # fmt: skip
     state_dir = out_dir / "checkpoints" / stem
     saved = checkpoint.latest(state_dir)
