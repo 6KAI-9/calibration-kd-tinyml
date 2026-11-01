@@ -10,6 +10,9 @@ student, optimizer — is exercised, including end-to-end determinism of the tra
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +22,7 @@ import pytest
 from src import train
 from tests.test_loader import TRAIN_0, TRAIN_1, _fixture, _manifest
 
+REPO = Path(__file__).resolve().parents[1]
 VAL_0 = "data/validation-00000-of-00011.parquet"
 REFERENCE_STAGES = [(20, 1e-3), (10, 5e-4), (20, 2.5e-4)]
 
@@ -144,6 +148,145 @@ def test_training_refuses_a_sealed_validation_split(
             TINY, manifest, data_dir, tmp_path, seed=1, cell="baseline", head="softmax",
             splits=("wv_train_quality", "wv_test"),
         )  # fmt: skip
+
+
+# --- checkpoint and resume: a crash must not change the trained model ---
+
+RESUMABLE = train.TrainConfig(
+    optimizer="adam", batch_size=4, stages=(train.Stage(2, 1e-3), train.Stage(2, 5e-4))
+)
+STEM = "baseline_s1_fp32"
+
+
+class _Crash(Exception):
+    """Stands in for the process dying before epoch ``k`` starts."""
+
+
+def _run_resumable(frame: tuple[dict[str, Any], Path], out: Path) -> dict[str, Any]:
+    manifest, data_dir = frame
+    return train.run_training(
+        RESUMABLE, manifest, data_dir, out, seed=1, cell="baseline", head="softmax",
+        splits=("wv_train_quality", "wv_validation"),
+    )  # fmt: skip
+
+
+def _state(path: Path) -> list[np.ndarray]:
+    """Weights and optimizer variables of a saved model, in a fixed order."""
+    import keras
+
+    model = keras.saving.load_model(path)
+    optimizer = [np.asarray(v) for v in model.optimizer.variables]
+    return [*model.get_weights(), *optimizer]
+
+
+def _identical(a: list[np.ndarray], b: list[np.ndarray]) -> bool:
+    return all(x.tobytes() == y.tobytes() for x, y in zip(a, b, strict=True))
+
+
+@pytest.mark.parametrize(
+    "k",
+    [
+        pytest.param(1, id="mid_stage_optimizer_restored"),
+        pytest.param(2, id="stage_boundary_optimizer_fresh"),
+        pytest.param(3, id="last_epoch"),
+    ],
+)
+def test_resuming_at_epoch_k_matches_an_unbroken_run(
+    frame: tuple[dict[str, Any], Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    k: int,
+) -> None:
+    unbroken = _run_resumable(frame, tmp_path / "unbroken")
+
+    seeds = train.epoch_seeds
+
+    def crash_at_k(seed: int, epoch: int) -> tuple[int, int]:
+        if epoch == k:
+            raise _Crash
+        return seeds(seed, epoch)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(train, "epoch_seeds", crash_at_k)
+        with pytest.raises(_Crash):
+            _run_resumable(frame, tmp_path / "broken")
+    assert not (tmp_path / "broken" / f"{STEM}.keras").exists()
+
+    resumed = _run_resumable(frame, tmp_path / "broken")
+    assert resumed["epochs"] == unbroken["epochs"]
+    assert resumed["provenance"]["resumed_after_epochs"] == [k - 1]
+    assert _identical(
+        _state(tmp_path / "broken" / f"{STEM}.keras"),
+        _state(tmp_path / "unbroken" / f"{STEM}.keras"),
+    )
+
+
+CHILD = """
+import json, os, sys
+from pathlib import Path
+from src import train
+
+manifest = json.loads(Path(sys.argv[1]).read_text("utf-8"))
+kill_at = int(sys.argv[4])
+seeds = train.epoch_seeds
+def die_at(seed, epoch):
+    if epoch == kill_at:
+        os._exit(42)
+    return seeds(seed, epoch)
+train.epoch_seeds = die_at
+config = train.TrainConfig("adam", 4, (train.Stage(2, 1e-3), train.Stage(2, 5e-4)))
+train.run_training(
+    config, manifest, Path(sys.argv[2]), Path(sys.argv[3]), seed=1, cell="baseline",
+    head="softmax", splits=("wv_train_quality", "wv_validation"),
+)
+"""
+
+
+def _child(
+    frame: tuple[dict[str, Any], Path], out: Path, kill_at: int
+) -> subprocess.CompletedProcess[str]:
+    """Train in a fresh CPU-only process, dying hard before epoch ``kill_at``."""
+    manifest_file = out.parent / "manifest.json"
+    manifest_file.write_text(json.dumps(frame[0]), "utf-8")
+    env = {**os.environ, "PYTHONPATH": str(REPO), "CUDA_VISIBLE_DEVICES": ""}
+    return subprocess.run(
+        [sys.executable, "-c", CHILD, str(manifest_file), str(frame[1]), str(out), str(kill_at)],
+        check=False, capture_output=True, text=True, cwd=REPO, env=env, timeout=600,
+    )  # fmt: skip
+
+
+def test_a_hard_kill_then_a_fresh_process_matches_an_unbroken_run(
+    frame: tuple[dict[str, Any], Path], tmp_path: Path
+) -> None:
+    """What a real crash does: no cleanup, and nothing shared in memory across the resume."""
+    never = 99
+    assert _child(frame, tmp_path / "broken", kill_at=1).returncode == 42
+    done = _child(frame, tmp_path / "broken", kill_at=never)
+    assert done.returncode == 0, done.stderr
+    unbroken = _child(frame, tmp_path / "unbroken", kill_at=never)
+    assert unbroken.returncode == 0, unbroken.stderr
+    assert _identical(
+        _state(tmp_path / "broken" / f"{STEM}.keras"),
+        _state(tmp_path / "unbroken" / f"{STEM}.keras"),
+    )
+
+
+def test_a_checkpoint_from_another_config_is_refused(
+    frame: tuple[dict[str, Any], Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seeds = train.epoch_seeds
+
+    def crash_at_one(seed: int, epoch: int) -> tuple[int, int]:
+        if epoch == 1:
+            raise _Crash
+        return seeds(seed, epoch)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(train, "epoch_seeds", crash_at_one)
+        with pytest.raises(_Crash):
+            _run_resumable(frame, tmp_path / "out")
+    with pytest.raises(ValueError, match="config"):
+        _run(frame, tmp_path / "out")
 
 
 def test_evidential_training_waits_for_the_edl_loss(

@@ -8,8 +8,12 @@ reference recompiles the model for each stage (DECISIONS.md 2026-10-29 amendment
 Determinism: initial weights are a function of the seed (``src/models/student.py``); each
 epoch's read order and augmentation come from seeds derived from (run seed, epoch)
 (``epoch_seeds``); GPU kernels run with op determinism enabled. Same seed ⇒ byte-identical
-trained weights (tested). This file is named ``train.py`` on purpose: the sealing guard
-(``src/data/sealing.py``) refuses any sealed split requested while it is on the stack.
+trained weights (tested).
+
+Every finished epoch is checkpointed under ``{out}/checkpoints/{stem}/`` (``src/checkpoint.py``),
+and running the same command again continues from the latest one. Because the seeds depend only
+on (run seed, epoch) and the optimizer state is restored, a resumed run ends byte-identical to
+an unbroken one (tested, including after a hard kill).
 
 Usage (inside WSL, from the repo root, after ``source scripts/env.sh``):
     python -m src.train --cell baseline --head softmax [--seed 1] [--out artifacts]
@@ -31,6 +35,7 @@ import numpy as np
 import tensorflow as tf
 import yaml
 
+from src import checkpoint
 from src.data import loader
 from src.data.augment import AugmentConfig
 from src.models.student import RESOLUTION, build_student
@@ -125,7 +130,8 @@ def run_training(
     head: str,
     splits: tuple[str, str],
 ) -> dict[str, Any]:
-    """Train one student; write ``{cell}_s{seed}_fp32.keras`` and its ``.history.json``."""
+    """Train one student, or continue it from its latest checkpoint; write
+    ``{cell}_s{seed}_fp32.keras`` and its ``.history.json``."""
     train_split, val_split = splits
     train_records = loader.split_records(manifest, train_split)
     val_records = loader.split_records(manifest, val_split)
@@ -135,13 +141,35 @@ def run_training(
         )
     keras.utils.set_random_seed(seed)
     tf.config.experimental.enable_op_determinism()
-    model = build_student(head, seed=seed)
+    stem = f"{cell}_s{seed}_fp32"
+    config = asdict(cfg)
+    config["stages"] = list(config["stages"])  # JSON-native: return equals the file
+    provenance: dict[str, Any] = {
+        "cell": cell, "seed": seed, "head": head, "precision": "fp32",
+        "splits": list(splits), "manifest_sha256": manifest_sha256(manifest),
+        "git_commit": _git_sha(), "tf_version": tf.__version__, "config": config,
+    }  # fmt: skip
+    state_dir = out_dir / "checkpoints" / stem
+    saved = checkpoint.latest(state_dir)
+    epochs: list[dict[str, Any]] = []
+    if saved is None:
+        model = build_student(head, seed=seed)
+    else:
+        checkpoint.require_same_run(saved.provenance, provenance)
+        model = keras.saving.load_model(saved.path)
+        epochs = saved.epochs
+        provenance = saved.provenance
+        if saved.next_epoch < len(epoch_plan(cfg)):
+            completed = saved.next_epoch - 1
+            provenance["resumed_after_epochs"] = [
+                *provenance.get("resumed_after_epochs", []), completed,
+            ]  # fmt: skip
+            print(f"resuming after epoch {completed} from {saved.path}", flush=True)
     augment = AugmentConfig.from_schema()
     val_ds = loader.make_dataset(
         manifest, val_records, data_dir, RESOLUTION, cfg.batch_size
     )
-    epochs: list[dict[str, Any]] = []
-    for epoch, learning_rate, fresh in epoch_plan(cfg):
+    for epoch, learning_rate, fresh in epoch_plan(cfg)[len(epochs) :]:
         if fresh:
             model.compile(
                 optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
@@ -161,18 +189,9 @@ def run_training(
              "val_accuracy": float(val["accuracy"])}
         )  # fmt: skip
         print(json.dumps(epochs[-1]), flush=True)
-    config = asdict(cfg)
-    config["stages"] = list(config["stages"])  # JSON-native: return equals the file
-    history = {
-        "provenance": {
-            "cell": cell, "seed": seed, "head": head, "precision": "fp32",
-            "splits": list(splits), "manifest_sha256": manifest_sha256(manifest),
-            "git_commit": _git_sha(), "tf_version": tf.__version__, "config": config,
-        },
-        "epochs": epochs,
-    }  # fmt: skip
+        checkpoint.save(model, state_dir, provenance, epochs)
+    history = {"provenance": provenance, "epochs": epochs}
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = f"{cell}_s{seed}_fp32"
     model.save(out_dir / f"{stem}.keras")
     (out_dir / f"{stem}.history.json").write_text(
         json.dumps(history, indent=2), "utf-8"
