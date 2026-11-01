@@ -21,11 +21,14 @@ independent task — never block the whole build on one stuck task.
 
 **Minimal reproducing snippet:**
 
-**What human input is needed:**
+**Resolved by decision (user, 2026-11-01): load evidence accepted, not fixed.** See
+DECISIONS.md, "GPU-only determinism flags replace `enable_op_determinism`". The failures were at
+process start, before any training step, so they are harness failures.
 
-**Independent task moved to instead:**
-```
+**Likely cause (user's reading, not confirmed by a test):** TF's default allocator takes most VRAM
+per process, so concurrent TF processes on an 8 GB card shared with the Windows display cannot all
+start. In these runs the checked process did have memory growth on and the load job was capped at
+3 GB (from the second run on), so the exact mechanism remains open.
 
----
-
-_No blockers recorded._
+**Why not fixed:** the project never runs two GPU jobs at once, and changing the allocator would
+mean rerunning the determinism checks. Revisit only if concurrency is ever needed.

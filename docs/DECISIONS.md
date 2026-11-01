@@ -993,3 +993,44 @@ at export. That is a true signal: such a model is not deployable on this runtime
 remembering when reading evidence collapse at P3.
 
 Invalidates: nothing (no model has been evaluated).
+
+---
+
+## 2026-11-01 — GPU-only determinism flags replace `enable_op_determinism`
+
+User decision, before the 50-epoch baseline.
+
+**Why.** `src/throughput.py` found the student input-bound. The cause was
+`enable_op_determinism`: it serialises `tf.data` and disables XLA. The pipeline does not need it,
+because its seeds are stateless; its batches hash the same with it off.
+
+**What replaces it.** `TF_CUDNN_DETERMINISTIC=1` and `XLA_FLAGS=--xla_gpu_deterministic_ops=true`,
+set in `src/determinism.py` (via `src/__init__.py`) and `scripts/env.sh`, recorded in each run's
+provenance, and part of what a resume must match. `TF_CUDNN_DETERMINISTIC` alone was not enough:
+hashes differed until the XLA flag was added. Training now runs under XLA. No model had been
+trained, so nothing is invalidated. The pre-resized cache was not needed, so pixels are unchanged.
+
+**Evidence** (`scripts/verify_training_determinism.py`, 2 epochs on 8,000 real images): two fresh
+processes and a hard kill then resume are byte-identical in weights, optimizer state and epoch log,
+and a different seed differs.
+
+**XLA autotuning (user's condition).** OpenXLA states that `--xla_gpu_exclude_nondeterministic_ops`
+disables live autotuning benchmarks and picks the first valid deterministic configuration
+(openxla.org/xla/determinism), and `--xla_gpu_deterministic_ops` is a superset of it
+(openxla/xla#12520; #31732 implements `select_first_config` from either flag). So
+`xla_gpu_deterministic_ops` disables timing-based autotuning. That is documentation, not a check of
+TF 2.21's pinned XLA, so the check was also run beside a GPU job: **3 of 3 completed load runs
+matched** the idle digest. The other 5 attempted load scenarios failed with `cudaSetDevice() ...
+out of memory` at process start, before any training step, so they are harness failures and not
+determinism evidence either way. The user accepted this evidence
+(`docs/BLOCKERS.md`, resolved by decision).
+
+**The guard this loses.** `enable_op_determinism` raised on any op without a deterministic GPU
+kernel. XLA still refuses such an op when it compiles it; nothing refuses one outside XLA. ROADMAP
+§13.6 therefore requires every new training configuration to pass the two-process check before its
+first real run, as part of its task's acceptance test.
+
+**Fallback, if a later configuration fails that check:** not the cache and not the slow path. Drop
+bit-exact training determinism only, keep the byte-identical data pipeline, and treat
+reproducibility as "within seed tolerance", relying on the 3-5 seeds the design already requires.
+That would need its own ADR.

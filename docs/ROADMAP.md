@@ -619,7 +619,8 @@ are out of the check's scope by design (DECISIONS.md).
 - **Size regression:** INT8 student never exceeds 325 KB.
 - **Calibration regression:** a committed fixture predictor's ECE is stable to 1e-6. Guards
   against a refactor silently changing the metric and rewriting history.
-- **Determinism regression:** `verify_determinism.py` exits 0.
+- **Determinism regression:** `verify_determinism.py`, `verify_pipeline_determinism.py` and
+  `verify_training_determinism.py` exit 0.
 
 ### 13.4 Coverage floors
 
@@ -629,7 +630,33 @@ wrong paper. 90% on `src/losses/`. 70% elsewhere.
 ### 13.5 Full gate
 
 `make ci` = `ruff check` → `ruff format --check` → `mypy src/metrics src/losses` →
-`pytest -q --cov` → `scripts/verify_determinism.py`. Nothing merges to `main` red.
+`pytest -q --cov` → the determinism scripts (§13.3). Nothing merges to `main` red.
+
+### 13.6 Every training configuration passes the two-process check
+
+Training does not use `enable_op_determinism`: it serialises `tf.data` and disables XLA, and
+the flags in `src/determinism.py` replace it. It also raised on any op without a deterministic GPU
+kernel, and the flags do not do that everywhere: XLA refuses such an op when it compiles it, but
+nothing refuses one outside XLA. This check takes over that guard.
+
+**Every new training configuration must pass `scripts/verify_training_determinism.py` before its
+first real run, as part of that task's acceptance test.** That means two fresh processes and a
+hard kill then resume, on real shards, byte-identical in weights, optimizer state and epoch log,
+with a different seed differing. The configurations known now:
+
+| Configuration | Task |
+| --- | --- |
+| Softmax student | 1.6 |
+| ResNet-50 teacher, CE | 2.3 |
+| Focal loss teacher | 2.5 |
+| Softmax KD loss | 2.7 |
+| Evidential head, EDL loss | 1.6b and 3.1 |
+| Evidential KD | 3.2 |
+
+A configuration the script cannot yet express means extending the script within that task, not
+skipping it. The flags turn off XLA's timing-based autotuning, so an idle GPU is the normal case.
+`--load` is optional and often cannot start a second GPU process on this card (DECISIONS.md
+2026-11-01); consider it again if the determinism flags or the TF version change.
 
 ---
 
@@ -768,6 +795,12 @@ Indistinguishable after a full sweep → §17 stop-and-ask.
 | No evidence collapse | S̄ on correct predictions meaningfully above S̄ on incorrect; not S̄ ≈ 2 everywhere |
 | Uncertainty is useful | AURC improves over C1 |
 | Quant diagnostic | ΔECE between head variants logged to `results/` |
+
+**Diagnostic: a `full_int8` export or TFLite Micro abort on an evidential student is a possible
+symptom of evidence collapse.** ReLU evidence that is mostly zero gives degenerate quantization
+scales, and TFLM aborts on those at any arena size, as it does on an untrained student
+(DECISIONS.md 2026-11-01). Check the collapse counts (`src/metrics/evidence.py`) before debugging
+the exporter.
 
 **Loop-back.** Collapse → β_t = 0 for 5 epochs, linear ramp to 0.2 over 15. KD fighting EDL →
 **λ_kd is not re-tuned per cell** (it is fixed across all four, chosen on C1); if collapse

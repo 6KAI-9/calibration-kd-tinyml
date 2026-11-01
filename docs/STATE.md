@@ -10,14 +10,7 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 **P1 — Baseline.** In progress — 9 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Blocked on the user: how to fix the input bottleneck, before 1.6 starts.**
-`python -m src.throughput` at `b2e6fd7` found the student input-bound. Probes (not in the repo)
-traced it to `enable_op_determinism`, which serialises `tf.data` and disables XLA. Options put to
-the user: (A) replace it with `TF_CUDNN_DETERMINISTIC=1` plus
-`XLA_FLAGS=--xla_gpu_deterministic_ops=true`, which matched byte for byte across two processes
-over a 320-step probe and leaves pixels unchanged; (B) the pre-resized uint8 cache, which changes
-crop pixels. If A: move the flags into the code, rerun the determinism and resume tests under
-them, and only then train. Rates are in the gitignored `artifacts/throughput.json`.
+**Determinism flags accepted (user, DECISIONS.md 2026-11-01).** Next: the user starts 1.6.
 
 **Then, in order:**
 1. 1.6 FP32 baseline: the user runs it under `nohup` (`python -u -m src.train --cell baseline

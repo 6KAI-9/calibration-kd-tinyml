@@ -114,10 +114,13 @@ describe where you are, it's wrong.
   stored raw prediction; fixed seed ⇒ byte-identical batch and initial weights.
 - Regression gates: INT8 size ≤ 325 KB; a fixture predictor's ECE stable to 1e-6 (guards
   against a refactor silently rewriting history); determinism check exits 0.
+- **Every new training configuration passes `scripts/verify_training_determinism.py` before
+  its first real run**, as part of that task's acceptance test (§13.6): `enable_op_determinism`
+  is gone, and this check replaces its guard.
 - Coverage floor: **100% on `src/metrics/`** or the build fails — a bug there doesn't crash,
   it produces a wrong paper. 90% on `src/losses/`, 70% elsewhere.
 - Full gate: `make ci` = `ruff check` → `ruff format --check` → `mypy src/metrics src/losses`
-  → `pytest -q --cov` → `verify_determinism.py`. Nothing merges to `main` red.
+  → `pytest -q --cov` → the determinism scripts. Nothing merges to `main` red.
 
 ## Key commands (wired during P0 — not present at bootstrap)
 
