@@ -7,23 +7,31 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 9 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
+**P1 — Baseline.** In progress — 11 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
 at `28e7d5b`.
 
-**Determinism flags accepted (user, DECISIONS.md 2026-11-01).** Next: the user starts 1.6.
+**Gate 1 FAILED, first run, at `d97ea95` — waiting on the user. Do not retrain or change the gate
+until they decide.** `make p1-gate` exit 2: only the FP32 VWW floor fails, by less than its
+sampling error; INT8 drop and size pass. Numbers: `results/baseline_s1_*.json`. A second failure
+is a §17 stop-and-ask.
+Diagnosis (read-only; scripts and outputs in `artifacts/gate1_diag/`, gitignored, not results):
+- Not channel order (swapping lowers accuracy) and not an inference-mode or INT8 fault.
+- Errors are mostly missed persons, and recall falls with person size on VWW and with the
+  distance tag on WV validation. Likeliest cause is §15 loop-back item 1: `train_quality` excludes
+  persons under 5% of the image (arXiv:2405.00892), VWW counts them above 0.5%.
+- Not fully explained: near-tagged validation recall also trails training-frame recall, and
+  positives with no distance tag have very low recall, cause unknown.
+- For P2/P3 if this holds: τ/λ selection and Teacher B selection read validation NLL and ECE, which
+  include this shift, not only calibration.
+
+**Determinism flags accepted (user, DECISIONS.md 2026-11-01).**
 
 **P2 teacher plan decided (DECISIONS.md 2026-11-02):** teachers train without the determinism
 flags; hashed checkpoints and logit cache are the boundary. 2.2 must add a deliberate way to run
 without the flags; `python -m src.throughput` still stalls on its ResNet-50 stage until then.
 
-**While the baseline trains:** do not modify this checkout. Parallel work goes in
-`../ckd-worktree`, CPU-only.
-
-**Then, in order:**
-1. 1.6 FP32 baseline: the user runs `make train-baseline` (the same target resumes). Then
-   `python -m src.quant.export artifacts/baseline_s1_fp32.keras --cell baseline --seed 1`.
-2. `python -m src.evaluate` on both artifacts, on `vww_test` and with `--split wv_validation`,
-   then `make p1-gate`.
+**While any training run is active:** do not modify this checkout. Parallel work goes in
+`../ckd-worktree`, CPU-only. No run is active now.
 
 **COCO fetch complete 2026-11-01 14:25 UTC:** `val2014.zip` at full size, `SHA256SUMS` written,
 `testzip` clean, every manifest image present. No fetch is running; the TF rule is inactive.
@@ -97,7 +105,7 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  ██████░░░░  9/14 tasks
+P1  ████████░░  11/14 tasks
 P2  ░░░░░░░░░░  blocked by P1
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
@@ -201,7 +209,8 @@ as they are discovered.
 - [x] 1.5 `src/train.py` — config-driven, no hardcoded hyperparameters — `5cec5e7`;
       `tests/test_train.py` red (ImportError, module absent) → green; schema `train`
       section = MLPerf VWW recipe; seeded run ⇒ byte-identical trained weights
-- [ ] 1.6 FP32 baseline trained to convergence on `train_quality`
+- [x] 1.6 FP32 baseline trained on `train_quality` — full recipe, trained at `6536471`, last-epoch
+      weights kept (no checkpoint selection); history in `artifacts/baseline_s1_fp32.history.json`
 - [ ] 1.6b **Spike:** evidential student, hard labels only (no KD), same pipeline, one seed —
       accuracy, ECE, S̄, collapse counts (DECISIONS.md 2026-10-29 roadmap amendments)
 - [ ] 1.6c **Spike (throwaway, never reported):** 20k-image subset, one seed, few epochs,
@@ -218,8 +227,9 @@ as they are discovered.
       tested (minival ⊂ val2014 confirmed; frame overlap excluded and listed). Closed 2026-11-01:
       `val2014.zip` fetched, SHA-256 in `~/data/coco2014/SHA256SUMS`, `testzip` clean, every
       manifest image present under the `val2014/` prefix.
-- [ ] 1.9 Evaluated on **VWW test** (gated) and **Wake Vision validation** (recorded)
-- [ ] 1.10 Gate 1 run, exit 0, tagged `phase-1-green`
+- [x] 1.9 Evaluated on **VWW test** (gated) and **Wake Vision validation** (recorded) — both
+      artifacts, `results/baseline_s1_*.json`, at `d97ea95`
+- [ ] 1.10 Gate 1 run, exit 0, tagged `phase-1-green` — first run exit 2, see Current phase
 
 **Gate 1 command:** `make p1-gate`
 **Gate 1 is the gate everything rests on. Nothing novel starts until it passes.**
