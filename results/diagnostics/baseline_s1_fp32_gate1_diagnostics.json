@@ -1,0 +1,296 @@
+{
+  "label": "POST-HOC DIAGNOSTIC: not a gate input. Gate 1 stays FAILED on record.",
+  "provenance": {
+    "cell": "baseline",
+    "seed": 1,
+    "precision": "fp32",
+    "artifact_sha256": "368424810ab4945e30bc908befae06aec1ffa9373736bde80c01790889c64753",
+    "git_commit": "fdccd6059cef6cead6027f34d34dfdbda7390554",
+    "tf_version": "2.21.0",
+    "manifest_sha256": "31676fc6f308a9446e9e5feed4ccaceb6e3140223074804d6f85425aa70127a1",
+    "vww_manifest_sha256": "4e2a3baedf8155ce4e8a36cb10d8c32854e8fb5c7da933fd13f015daf5f5a655",
+    "open_images_sha256": {
+      "bbox.csv": "d8bbd59410af14835d7733165a7bb8a3f0213981b22dd5077b0b9f7878991ff2",
+      "images.csv": "ed93a0e121fe345effdfc7359b848dbc64a1ff6778c8c73563157cb500b33a17",
+      "class-descriptions-boxable.csv": "2fa47fb1b87e71c90b9fbee2dc1184eb8c59601bb811ea4424b200653cedff8e"
+    }
+  },
+  "gate1_floor": {
+    "outcome": "FAILED",
+    "floor": 0.8,
+    "accuracy": 0.7984602011672669,
+    "n": 8053,
+    "se": 0.004470212799578148
+  },
+  "training_frame": {
+    "n": 104020,
+    "tp": 44353,
+    "fn": 7782,
+    "fp": 4796,
+    "tn": 47089,
+    "accuracy": 0.8790809459719284,
+    "recall": 0.8507336721971804,
+    "specificity": 0.9075648067842343,
+    "base_rate": 0.5012016919823111,
+    "mean_p": 0.469457745552063,
+    "calibration_in_the_large": -0.03174394643024814
+  },
+  "validation_full": {
+    "n": 18582,
+    "tp": 5800,
+    "fn": 3491,
+    "fp": 654,
+    "tn": 8637,
+    "accuracy": 0.7769346679582392,
+    "recall": 0.6242600365945539,
+    "specificity": 0.9296092993219245,
+    "base_rate": 0.5,
+    "mean_p": 0.36329400539398193,
+    "calibration_in_the_large": -0.13670599460601807,
+    "scores": {
+      "accuracy": 0.7769346679582392,
+      "f1": 0.7367418228008892,
+      "ece": {
+        "top_label_ew10": 0.07312174351869158,
+        "top_label_ew15": 0.07312174351869158,
+        "top_label_ew20": 0.07312174351869158,
+        "top_label_adaptive15": 0.07312174351869158,
+        "positive_class_ew10": 0.13670600545951847,
+        "positive_class_ew15": 0.13670600545951847,
+        "positive_class_ew20": 0.13670600545951847,
+        "positive_class_adaptive15": 0.13670600545951847
+      },
+      "nll": 0.540791105896266,
+      "nll_clipped": 0,
+      "n_ties": 0,
+      "evidence": null,
+      "brier": 0.16556796055519013,
+      "aurc": 0.13101116968668186,
+      "excess_aurc": 0.10403738015863584,
+      "size_kb": null,
+      "arena_kb": null
+    }
+  },
+  "validation_in_definition": {
+    "n": 16998,
+    "tp": 5551,
+    "fn": 2156,
+    "fp": 654,
+    "tn": 8637,
+    "accuracy": 0.8346864336980822,
+    "recall": 0.7202543142597638,
+    "specificity": 0.9296092993219245,
+    "base_rate": 0.4534062830921285,
+    "mean_p": 0.3757149875164032,
+    "calibration_in_the_large": -0.0776912955757253,
+    "scores": {
+      "accuracy": 0.8346864336980822,
+      "f1": 0.7980161012075906,
+      "ece": {
+        "top_label_ew10": 0.01700931919716414,
+        "top_label_ew15": 0.01730539807460813,
+        "top_label_ew20": 0.018252201656520528,
+        "top_label_adaptive15": 0.01746216567519985,
+        "positive_class_ew10": 0.07769128067309032,
+        "positive_class_ew15": 0.07769128067309032,
+        "positive_class_ew20": 0.07769128067309032,
+        "positive_class_adaptive15": 0.07769128067309032
+      },
+      "nll": 0.38918290172729647,
+      "nll_clipped": 0,
+      "n_ties": 0,
+      "evidence": null,
+      "brier": 0.12032160746344768,
+      "aurc": 0.06878279919058292,
+      "excess_aurc": 0.054291501985272536,
+      "size_kb": null,
+      "arena_kb": null
+    }
+  },
+  "validation_outside_frame_recall": 0.1571969696969697,
+  "misses_by_distance": {
+    "near": {
+      "n": 5514,
+      "misses": 1287,
+      "recall": 0.7665941240478782,
+      "share_of_misses": 0.368662274419937
+    },
+    "medium_distance": {
+      "n": 2193,
+      "misses": 869,
+      "recall": 0.6037391700866392,
+      "share_of_misses": 0.24892580922371813
+    },
+    "far": {
+      "n": 907,
+      "misses": 712,
+      "recall": 0.21499448732083792,
+      "share_of_misses": 0.20395302205671728
+    },
+    "untagged": {
+      "n": 677,
+      "misses": 623,
+      "recall": 0.07976366322008865,
+      "share_of_misses": 0.1784588942996276
+    }
+  },
+  "box_area_by_distance_tag": {
+    "near": {
+      "10-60%": 2629,
+      ">60%": 2658,
+      "no_box": 184,
+      "5-10%": 24,
+      "0.5-5%": 18,
+      "<0.5%": 1
+    },
+    "medium_distance": {
+      "0.5-5%": 371,
+      "10-60%": 1131,
+      "5-10%": 526,
+      ">60%": 61,
+      "no_box": 103,
+      "<0.5%": 1
+    },
+    "far": {
+      "0.5-5%": 570,
+      "5-10%": 65,
+      "<0.5%": 144,
+      "no_box": 52,
+      "10-60%": 76
+    },
+    "untagged": {
+      "no_box": 677
+    },
+    "negative": {
+      "no_box": 9151,
+      "0.5-5%": 30,
+      "10-60%": 52,
+      ">60%": 34,
+      "<0.5%": 14,
+      "5-10%": 10
+    }
+  },
+  "recall_by_box_area": {
+    "no_box": {
+      "n": 1016,
+      "recall": 0.14173228346456693,
+      "mean_p": 0.22464142739772797
+    },
+    "<0.5%": {
+      "n": 146,
+      "recall": 0.10273972602739725,
+      "mean_p": 0.16583991050720215
+    },
+    "0.5-5%": {
+      "n": 959,
+      "recall": 0.28362877997914493,
+      "mean_p": 0.3229278326034546
+    },
+    "5-10%": {
+      "n": 615,
+      "recall": 0.5382113821138211,
+      "mean_p": 0.5151636004447937
+    },
+    "10-60%": {
+      "n": 3836,
+      "recall": 0.7450469238790407,
+      "mean_p": 0.6770808696746826
+    },
+    ">60%": {
+      "n": 2719,
+      "recall": 0.8017653549098933,
+      "mean_p": 0.7362045049667358
+    }
+  },
+  "frame_positives_under_5pct_or_no_box": {
+    "n": 7707,
+    "under_5pct": 391,
+    "no_box": 287
+  },
+  "untagged": {
+    "n": 677,
+    "flag_counts": {
+      "age_unknown": 0,
+      "body_part": 677,
+      "bright": 15,
+      "dark": 117,
+      "depiction": 0,
+      "gender_unknown": 0,
+      "middle_age": 0,
+      "non-person_depiction": 0,
+      "non-person_non-depiction": 0,
+      "normal_lighting": 545,
+      "older": 0,
+      "person_depiction": 0,
+      "predominantly_female": 0,
+      "predominantly_male": 0,
+      "young": 0
+    },
+    "flag_constant_across_validation": [
+      "body_part"
+    ],
+    "mean_p": 0.16717419028282166,
+    "open_images_boxes": {
+      "images_with_any_box": 677,
+      "top": {
+        "Car": 437,
+        "Wheel": 312,
+        "Land vehicle": 124,
+        "Tire": 116,
+        "Vehicle": 109,
+        "Mammal": 60,
+        "Boat": 49,
+        "Tree": 48,
+        "Building": 44,
+        "Vehicle registration plate": 42,
+        "Clothing": 33,
+        "Plant": 32
+      }
+    }
+  },
+  "vww_full": {
+    "n": 8053,
+    "tp": 2656,
+    "fn": 1141,
+    "fp": 482,
+    "tn": 3774,
+    "accuracy": 0.7984602011672669,
+    "recall": 0.6994996049512773,
+    "specificity": 0.8867481203007519,
+    "base_rate": 0.4715013038619148,
+    "mean_p": 0.40278491377830505,
+    "calibration_in_the_large": -0.06871639008360975
+  },
+  "vww_area_rules_post_hoc": {
+    "silicon_labs_bbox_2p5": {
+      "threshold": 0.025,
+      "dropped": 875,
+      "n": 7178,
+      "tp": 2550,
+      "fn": 873,
+      "fp": 431,
+      "tn": 3324,
+      "accuracy": 0.8183337977152411,
+      "recall": 0.7449605609114811,
+      "specificity": 0.8852197070572569,
+      "base_rate": 0.47687378099749234,
+      "mean_p": 0.4228067994117737,
+      "calibration_in_the_large": -0.054066981585718654
+    },
+    "wake_vision_bbox_5": {
+      "threshold": 0.05,
+      "dropped": 1254,
+      "n": 6799,
+      "tp": 2348,
+      "fn": 696,
+      "fp": 431,
+      "tn": 3324,
+      "accuracy": 0.8342403294602148,
+      "recall": 0.771353482260184,
+      "specificity": 0.8852197070572569,
+      "base_rate": 0.4477128989557288,
+      "mean_p": 0.41877245903015137,
+      "calibration_in_the_large": -0.028940439925577433
+    }
+  }
+}

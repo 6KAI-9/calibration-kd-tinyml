@@ -58,6 +58,8 @@ architecture.
   s, so seed spread covers teacher-instance variance. 4 cells × 3 seeds; 2 teacher seeds is the
   floor, where teacher-axis claims are descriptive only (DECISIONS.md 2026-11-02). The axis is a
   "calibration-aware recipe" vs standard CE: never attribute a gap to focal loss alone.
+- **Selection frame: negatives + near/medium-tagged positives of validation** for τ/λ, teacher
+  checkpoints and Gate 2; full validation and far are reported as shift (DECISIONS.md 2026-11-02).
 - **τ and λ_kd are chosen once, on C1, by validation NLL (never ECE)**, then fixed across
   all four cells. Per-cell tuning confounds the teacher axis with temperature.
 - **No pre-declared target.** No ">90% accuracy", no ">2 point ECE gain". A negative result

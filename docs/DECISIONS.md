@@ -1158,3 +1158,113 @@ is §17 stop-and-ask.
 **At the two-teacher floor, teacher-axis claims are descriptive only.** Complete separation at 2 vs
 2 is p = 1/6, and reusing teacher seed 1 for student seed 3 means the spread does not fully cover
 teacher variance. The paper states both if the floor is used.
+
+---
+
+## 2026-11-02 — Gate 1 FAILED on first run; P1 closed by user decision
+
+**Outcome, on record.** `make p1-gate` exit 2. FP32 VWW test accuracy 0.7985 against the
+0.80 floor, N = 8,053: a margin of 0.0015, or 0.34 of a binomial standard error (0.0045). INT8 drop
+0.0052 and size 319.1 KB pass. **Gate 1 stays FAILED.** `src/gate1.py`, its floor and `make p1-gate` are
+unchanged, no retrain was run to pass it, and no `phase-1-green` tag exists.
+
+**Decision (user).** P1 closes by the user's decision on the diagnostic evidence below, not by
+changing the threshold until the gate passes. The aligned figures below are labelled post-hoc
+diagnostics, not a pass. Numbers: `results/diagnostics/baseline_s1_fp32_gate1_diagnostics.json`
+(`scripts/gate1_diagnostics.py` at `fdccd60`), written outside the glob behind the paper's tables.
+
+**Ruled out.** Channel order (swapping lowers accuracy); inference-mode or BatchNorm fault (whole
+training frame in inference mode: 0.8791, N = 104,020, close to training-mode accuracy); INT8 fault;
+label balance.
+
+**Why the definitions differ, from the primary sources (arXiv:2405.00892, read 2026-11-02).**
+- Wake Vision (Quality) training: "by default, exclude far-away persons, i.e., those that take up
+  less than 5% of the image".
+- Validation and test relabelling (Appendix J): labelers were told to mark "person" if "a person
+  was present anywhere in the image". That is a different definition from the training rule.
+- VWW: 0.5% (arXiv:1906.05721, and `small_object_area_threshold` in the TF script).
+- Distance tags (Section 3.3): near >60%, medium 10-60%, far <10% of the image. **Far is not the 5%
+  cut.**
+
+**The 2.5% rule, sourced.** It is not VWW's rule. `SiliconLabs/platform_ml_models`,
+`eembc/Person_detection/buildPersonDetectionDatabase.py` at `4dc69a0`: `areaRatio=.025`,
+`useBoundingBoxArea=True`, comment "If not skip image altogether"; README: "Person mimimal bounding
+box 2.5%". This is the set the MLPerf reference trains on. Read directly on 2026-11-02; it confirms
+DECISIONS.md 2026-10-29.
+
+**Post-hoc diagnostics on VWW test, labelled as such; neither is a pass.** Same model, same images,
+labels rebuilt from non-crowd COCO bounding boxes, sub-threshold images dropped:
+Silicon Labs rule (>2.5%) 0.8183, N = 7,178, 875 dropped; Wake Vision rule (>5%) 0.8342,
+N = 6,799, 1,254 dropped. These are chosen after seeing the result. Neither reproduces the
+reference's test set, which was a random holdout of a different pool.
+
+**User check 1: mean p(person) on the training frame.** 0.4695 against a base rate of
+0.5012, a gap of -0.0317. Recall 0.8507, specificity 0.9076. So the model under-calls
+persons a little even on the data it trained on, consistent with but not proving asymmetric label
+noise. Validation's larger gap is a train/validation difference; these are images the model has
+already seen, so this check cannot separate shift from generalisation.
+
+**User check 2: the 677 no-distance-tag validation positives, recall 0.0798.** Cross-tab: `body_part` is
+constant (1 on every validation record), so it cannot discriminate; depiction flags are 0 on all of
+them, since depiction occurs only on negatives; gender and age flags are 0 on all of them. Joined to
+Open Images validation boxes: **all 677 have no non-depiction person box**, and all have boxes
+for something else (Car 437, Wheel 312, Land vehicle 124). A 24-image look (not a measurement): object-centric photos, mostly cars
+and boats, with an incidental bystander or driver, and a few with no person visible at thumbnail
+size. Best explanation: "person anywhere" human relabels on object-centric images. A distance tag
+needs a box, so they have none. Whether some are label errors is not established.
+
+**User check 3: where the misses are. Arithmetic confirmed.** Near 1,287 + medium 869 = 2,156 of
+3,491 validation misses (0.618); far 712 + untagged 623 = 1,335. Near recall 0.7666
+against training-frame recall 0.8507. **The labelling rule explains the tail, not the bulk.** The
+bulk is not explained. A 24-image look at missed near persons (not a measurement): roughly a third
+are body parts only, the rest close-ups, costumes and studio portraits. The paper counts body parts
+as persons by default. Unconfirmed: body-part sensitivity, the frame being a slice of
+`train_quality`, model capacity at this resolution.
+
+**P1 finding: calibration-in-the-large.** On Wake Vision validation, mean p(person) is
+0.363 against a 0.50 base rate (gap -0.137). Positive-class ECE is 0.137 against top-label 0.073: the
+bias is one-directional, and top-label ECE understates it. VWW test gap: -0.069. Training
+frame gap: -0.032. One seed, so no spread exists yet; this is a description of one baseline,
+not a delta.
+
+Invalidates: nothing. Training ran at `6536471`; the artifact is unchanged.
+
+---
+
+## 2026-11-02 — Model selection uses an in-definition validation frame (user)
+
+**Decided after the P1 diagnostics and before any P2 selection.** No teacher has trained and no τ, λ
+or checkpoint has been selected on any validation frame. The choice of frame was made with knowledge
+of the baseline's validation behaviour, and the paper must state that.
+
+**Decision (user).** Model selection (τ/λ, the Teacher B checkpoint, Gate 2) uses an
+**in-definition validation frame: negatives plus near- and medium-tagged positives**, justified by
+Wake Vision's documented 5% training rule. **Full validation and the far slice are reported as
+shift.** Frame on this baseline: N = 16,998, against 18,582 in full.
+
+**Conventions needed to apply it, decided under §17 and flagged for the user:**
+1. **Teacher A's selection uses the frame too.** Gate 2's selection row covers both teachers, and B's
+   "within 1.0% of A" compares accuracies, which must be on one frame.
+2. **Untagged positives are reported with the shift slices.** They are neither near nor medium.
+3. **Defined from the locked manifest's tags alone,** so it needs no external data and
+   `manifests/splits_v1.json` does not change. Code moves from `scripts/gate1_diagnostics.py` into
+   `src/` when the first selection needs it (task 2.2b).
+4. **Sealed splits are untouched.** The frame is a validation selection device. P5 reports test
+   as planned.
+
+**Known limits of the frame, measured on the Open Images boxes.**
+- **Tags approximate the 5% rule; they do not implement it.** Of 7,707 frame positives, 391 have a
+  largest person box under 5% and 287 have no person box.
+- **The far slice is mostly, not wholly, out of rule.** 714 of 907 far positives are under 5% and
+  141 are at or above it. Recall still rises with box size: 0.284 at 0.5-5%, 0.538 at 5-10%, 0.745 at
+  10-60%, 0.802 above 60%.
+- **The frame's base rate is 0.4534,** not 0.50, because positives leave and negatives stay.
+- **It does not remove the bias.** Frame mean p(person) 0.3757 against that base rate, a gap of
+  -0.0777; recall 0.7203, specificity 0.9296. Most misses stay in the frame.
+
+**Open for the user, not changed here.** On the frame, top-label ECE is 0.017 and positive-class
+ECE is 0.078. ROADMAP says "adaptive-ECE" for Teacher B and Gate 2's separation without naming a
+form; top-label is the headline form (metric conventions entry), and it cannot see this
+one-directional bias. The form must be fixed before 2.3.
+
+Invalidates: nothing (no selection has run).

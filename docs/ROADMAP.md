@@ -718,6 +718,7 @@ no per-epoch weights are kept. P2 compute is re-estimated once the first real te
 main grid — label-smoothed teachers distil worse (Müller, Kornblith & Hinton, NeurIPS 2019),
 confounding "better calibrated" with "worse teacher"; at most an ablation. One hashed logit cache
 per teacher; no KD student trains until its cache hash checks out.
+All selection in this phase uses the in-definition validation frame (DECISIONS.md 2026-11-02).
 **τ and λ_kd are chosen once, on C1, by validation NLL (never ECE), and held fixed across
 all four cells** (DECISIONS.md 2026-10-29 roadmap amendments), once, on C1 student seed 1 from
 Teacher A seed 1. C1 and C3 trained.
@@ -796,10 +797,16 @@ reported.
 3. RGB/BGR channel order.
 **Fails twice → §17 stop-and-ask.**
 
+**Outcome (DECISIONS.md 2026-11-02).** The first run failed the floor and stays FAILED on
+record. P1 closed by user decision on diagnostic evidence, with no `phase-1-green` tag. Validation
+and test labels mean a person "present anywhere in the image"; `train_quality` excludes persons
+under 5%.
+
 ### Gate 2 — P2
 
 | Check | Pass |
 | --- | --- |
+| Selection frame | Every selection and Gate 2 figure uses the in-definition validation frame: negatives plus near- and medium-tagged positives (DECISIONS.md 2026-11-02). Full validation and the far slice are reported as shift |
 | Teacher selection | A seed s: best validation accuracy. B seed s: lowest validation adaptive-ECE within 1.0% of A seed s's selected accuracy |
 | Teacher separation (pre-registered) | Pass iff every B seed's adaptive-ECE is below every A seed's (complete rank separation, one-sided permutation p = 1/20 at 3 vs 3) **and** the mean gap is ≥1.5 points. Spread reported beside the gap |
 | KD works | C1 and C3 beat the P1 baseline |

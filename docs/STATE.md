@@ -7,11 +7,14 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 
 ## Current phase
 
-**P1 — Baseline.** In progress — 11 of 14 tasks done. P0 **GREEN**, tagged `phase-0-green`
-at `28e7d5b`.
+**P1 — Baseline.** Closed by user decision — 11 of 14 tasks done; Gate 1 FAILED on record, no
+`phase-1-green` tag (DECISIONS.md 2026-11-02). P0 **GREEN**, tagged `phase-0-green` at `28e7d5b`.
 
-**Gate 1 FAILED, first run, at `d97ea95` — waiting on the user. Do not retrain or change the gate
-until they decide.** `make p1-gate` exit 2: only the FP32 VWW floor fails, by less than its
+**Next:** 2.1, the §5.2 training subsample decision, is the user's and blocks P2. Open for the user:
+whether spikes 1.6b and 1.6c still run before P2, and whether selection should see one-directional
+bias that top-label ECE cannot (DECISIONS.md 2026-11-02, frame entry).
+
+**Gate 1 FAILED, first run, at `d97ea95`.** `make p1-gate` exit 2: only the FP32 VWW floor fails, by less than its
 sampling error; INT8 drop and size pass. Numbers: `results/baseline_s1_*.json`. A second failure
 is a §17 stop-and-ask.
 Diagnosis (read-only; scripts and outputs in `artifacts/gate1_diag/`, gitignored, not results):
@@ -105,8 +108,8 @@ agent must not decide that one alone (§17).
 
 ```
 P0  ██████████  17/17 — phase-0-green
-P1  ████████░░  11/14 tasks
-P2  ░░░░░░░░░░  blocked by P1
+P1  ████████░░  11/14 tasks — closed by user decision, Gate 1 FAILED on record
+P2  ░░░░░░░░░░  blocked on 2.1 (user)
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
 P5  ░░░░░░░░░░  blocked by P4
@@ -229,7 +232,8 @@ as they are discovered.
       manifest image present under the `val2014/` prefix.
 - [x] 1.9 Evaluated on **VWW test** (gated) and **Wake Vision validation** (recorded) — both
       artifacts, `results/baseline_s1_*.json`, at `d97ea95`
-- [ ] 1.10 Gate 1 run, exit 0, tagged `phase-1-green` — first run exit 2, see Current phase
+- [ ] 1.10 Gate 1 run, exit 0, tagged `phase-1-green` — **not met:** first run exit 2. P1 closed by
+      user decision, not by this task (DECISIONS.md 2026-11-02)
 
 **Gate 1 command:** `make p1-gate`
 **Gate 1 is the gate everything rests on. Nothing novel starts until it passes.**
@@ -242,6 +246,8 @@ as they are discovered.
 - [ ] 2.2 `src/models/teachers.py` — ResNet-50, gradient accumulation to effective batch ≥128;
       tested opt-out from the determinism flags that cannot reach student training
       (`test_teacher_flag_opt_out`); `teacher.seeds` in `configs/experiment_schema.yaml`
+- [ ] 2.2b In-definition validation frame in `src/`, moved from `scripts/gate1_diagnostics.py`,
+      before any selection reads it; 2.3, 2.5, 2.8 and Gate 2 select on it (DECISIONS.md 2026-11-02)
 - [ ] 2.3 3 Teacher A trained (standard CE), seeds 1–3, each keeping its **best validation accuracy**
       checkpoint online, with selection state surviving a resume; **re-estimate P2 compute from the
       first real teacher's epoch time**
