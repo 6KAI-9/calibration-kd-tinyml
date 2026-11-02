@@ -1268,3 +1268,32 @@ form; top-label is the headline form (metric conventions entry), and it cannot s
 one-directional bias. The form must be fixed before 2.3.
 
 Invalidates: nothing (no selection has run).
+
+---
+
+## 2026-11-02 — Gate 2 ECE form and noise floor; §5.2 training half; spikes; frame conventions (user)
+
+**Decided before any teacher has trained or any teacher ECE has been read.** P2 work waits until the
+presentation assets are done.
+
+1. **ECE form.** Teacher B selection and Gate 2's separation use **top-label adaptive ECE**
+   (`top_label_adaptive15`), with positive-class reported beside it. On the in-definition frame every
+   equal-width bin under-predicts, so positive-class ECE collapses to the gap between mean p and the
+   base rate, and selecting on it would select for bias correction.
+2. **Gate 2 gap criterion (replaces the 1.5-point mean gap in the 2026-11-02 teacher-selection
+   entry).** Pass requires the existing complete rank separation **and** a mean gap at or above an
+   **absolute ECE-gap floor set from the measured bootstrap noise of ECE on the in-definition frame**.
+   A relative criterion was considered and rejected: a large ratio between two very small ECEs can be
+   noise. **The noise is measured and the floor fixed before spike 1.6c or any teacher ECE is read.**
+   The method and the floor's value get their own entry when measured.
+3. **Spikes 1.6b and 1.6c stay, non-blocking.** 1.6b runs once the evidential loss exists, 1.6c once
+   teacher and KD code exist. 1.6c reads teacher ECE, so it follows the floor in item 2.
+4. **§5.2 training half: no subsampling within the 104,020-image frame.** `subsample: null` stands.
+   This closes task 2.1.
+5. **Frame conventions approved:** Teacher A also selects on the in-definition frame; untagged
+   positives are reported with the shift slices (2026-11-02 frame entry, conventions 1 and 2).
+
+**Follow-through.** ROADMAP §15's Gate 2 table still prints the 1.5-point gap. This entry supersedes
+it, and the table is amended when P2 starts.
+
+Invalidates: nothing (no selection has run).

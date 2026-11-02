@@ -10,9 +10,13 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 **P1 — Baseline.** Closed by user decision — 11 of 14 tasks done; Gate 1 FAILED on record, no
 `phase-1-green` tag (DECISIONS.md 2026-11-02). P0 **GREEN**, tagged `phase-0-green` at `28e7d5b`.
 
-**Next:** 2.1, the §5.2 training subsample decision, is the user's and blocks P2. Open for the user:
-whether spikes 1.6b and 1.6c still run before P2, and whether selection should see one-directional
-bias that top-label ECE cannot (DECISIONS.md 2026-11-02, frame entry).
+**Next:** presentation assets in `artifacts/presentation/` come first; no P2 work until they are done.
+Decided (DECISIONS.md 2026-11-02, Gate 2 entry): 2.1 closed, no subsampling within the frame; spikes
+1.6b and 1.6c stay, non-blocking; top-label adaptive ECE for selection. **Before 1.6c or any teacher
+ECE is read:** measure ECE's bootstrap noise on the in-definition frame and fix Gate 2's floor.
+**Open for the user, after the presentation:** pre-register P5 test reporting as two results, full
+test and an in-definition slice, while test is still sealed. Test carries the same "person anywhere"
+labels as validation, so a full-test "clean" number would still contain this shift.
 
 **Gate 1 FAILED, first run, at `d97ea95`.** `make p1-gate` exit 2: only the FP32 VWW floor fails, by less than its
 sampling error; INT8 drop and size pass. Numbers: `results/baseline_s1_*.json`. A second failure
@@ -109,7 +113,7 @@ agent must not decide that one alone (§17).
 ```
 P0  ██████████  17/17 — phase-0-green
 P1  ████████░░  11/14 tasks — closed by user decision, Gate 1 FAILED on record
-P2  ░░░░░░░░░░  blocked on 2.1 (user)
+P2  ░░░░░░░░░░  2.1 closed; waits on the presentation assets
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
 P5  ░░░░░░░░░░  blocked by P4
@@ -242,7 +246,8 @@ as they are discovered.
 
 ## Task checkboxes — P2
 
-- [ ] 2.1 §5.2 subsample decision recorded in `DECISIONS.md` ← **blocks everything in P2**
+- [x] 2.1 §5.2 subsample decision recorded in `DECISIONS.md` — no subsampling within the frame
+      (DECISIONS.md 2026-11-02, Gate 2 entry)
 - [ ] 2.2 `src/models/teachers.py` — ResNet-50, gradient accumulation to effective batch ≥128;
       tested opt-out from the determinism flags that cannot reach student training
       (`test_teacher_flag_opt_out`); `teacher.seeds` in `configs/experiment_schema.yaml`
