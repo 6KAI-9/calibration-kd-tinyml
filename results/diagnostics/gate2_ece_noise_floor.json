@@ -1,0 +1,14 @@
+{
+  "purpose": "Gate 2 absolute ECE-gap floor, fixed before any teacher ECE is read",
+  "metric": "top_label_adaptive15",
+  "frame": "in-definition validation",
+  "model": "baseline_s1_fp32 (student; no teacher was read)",
+  "n": 16998,
+  "resamples": 2000,
+  "seed": 0,
+  "ece": 0.01715730703712995,
+  "bootstrap_sd": 0.0022207093058190827,
+  "floor": 0.006155379087960015,
+  "floor_rule": "1.96 * sqrt(2) * bootstrap_sd",
+  "git_commit": "4c0c75cb5fb0ec6cd0a6601639c093ba7ae6db42"
+}

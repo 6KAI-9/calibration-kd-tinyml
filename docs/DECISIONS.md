@@ -1326,6 +1326,8 @@ hour. A timing check with this exact config measured 435 img/s frozen,
 throughput figure was measured under the old op-determinism flags, which teachers no longer use. The paper's teachers rerun
 this recipe or record why not. Invalidates: nothing (no teacher has trained).
 
+---
+
 ## 2026-11-10 — Provisional KD settings and the single-view logit cache (user, for the presentation)
 
 **τ = 4, λ_kd = 0.5 are provisional, pre-sweep values** (the schema's `kd` section), used for the

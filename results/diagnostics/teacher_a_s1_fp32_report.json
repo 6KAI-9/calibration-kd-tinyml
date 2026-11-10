@@ -1,0 +1,111 @@
+{
+  "provenance": {
+    "cell": "teacher_a",
+    "seed": 1,
+    "objective": "ce",
+    "precision": "fp32",
+    "splits": [
+      "wv_train_quality",
+      "wv_validation"
+    ],
+    "selection": "best val_accuracy, in-definition frame",
+    "frame_n": 16998,
+    "manifest_sha256": "31676fc6f308a9446e9e5feed4ccaceb6e3140223074804d6f85425aa70127a1",
+    "git_commit": "acbb039d12ebe23bf7fc2d94bb6c7efbf5fd21f6",
+    "tf_version": "2.21.0",
+    "config": {
+      "batch_size": 64,
+      "accumulation_steps": 2,
+      "mixed_precision": true,
+      "stages": [
+        {
+          "epochs": 1,
+          "learning_rate": 0.001,
+          "backbone_trainable": false
+        },
+        {
+          "epochs": 8,
+          "learning_rate": 0.0001,
+          "backbone_trainable": true
+        },
+        {
+          "epochs": 1,
+          "learning_rate": 1e-05,
+          "backbone_trainable": true
+        }
+      ],
+      "minimum_effective_batch": 128
+    },
+    "pretrained": {
+      "weights": "imagenet",
+      "sha256": "66c8b43daff3fcc15bc4f30e3d2a167e21a14d9c9598a5394e5516471f4af504"
+    },
+    "determinism": {
+      "TF_CUDNN_DETERMINISTIC": "",
+      "XLA_FLAGS": ""
+    }
+  },
+  "selected_epoch": 2,
+  "selected_frame_accuracy": 0.9276973605155945,
+  "epoch_seconds": [
+    145.02155853900013,
+    300.615664852,
+    219.86012924900024,
+    220.21996832600007,
+    219.73102207700003,
+    220.43922308799984,
+    219.96696166799984,
+    217.85198506000006,
+    219.69093655199958,
+    262.1161027450007
+  ],
+  "vww_test": {
+    "n": 8053,
+    "accuracy": 0.8971811747174966,
+    "auc": 0.9541669533822705,
+    "confusion": {
+      "tp": 3387,
+      "fn": 410,
+      "fp": 418,
+      "tn": 3838
+    },
+    "recall": 0.8920200158019489,
+    "specificity": 0.9017857142857143
+  },
+  "vww_recall_by_size": {
+    "bucket": [
+      "0.5-2.5%",
+      "2.5-5%",
+      "5-10%",
+      "10-25%",
+      ">25%"
+    ],
+    "n": [
+      728,
+      544,
+      776,
+      1106,
+      643
+    ],
+    "recall": [
+      0.7142857142857143,
+      0.8713235294117647,
+      0.9188144329896907,
+      0.9520795660036167,
+      0.9751166407465007
+    ]
+  },
+  "wv_validation": {
+    "n": 18582,
+    "accuracy": 0.8752018082014853,
+    "auc": 0.9473934666139482,
+    "confusion": {
+      "tp": 7487,
+      "fn": 1804,
+      "fp": 515,
+      "tn": 8776
+    },
+    "recall": 0.8058336024109353,
+    "specificity": 0.9445700139920353
+  }
+}
