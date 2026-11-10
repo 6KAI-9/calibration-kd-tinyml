@@ -257,7 +257,7 @@ def _recall(
                 sort=order,
                 title="largest person, share of image",
                 axis=alt.Axis(labelAngle=0),
-            ),  # fmt: skip
+            ),
             xOffset=alt.XOffset("model:N", sort=[labels[k] for k in keys]),
             y=alt.Y("recall:Q", scale=alt.Scale(domain=[0, 1]), title="recall"),
             color=alt.Color(
