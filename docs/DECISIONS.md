@@ -1297,3 +1297,19 @@ presentation assets are done.
 it, and the table is amended when P2 starts.
 
 Invalidates: nothing (no selection has run).
+
+---
+
+## 2026-11-10 — Provisional KD settings and the single-view logit cache (user, for the presentation)
+
+**τ = 4, λ_kd = 0.5 are provisional, pre-sweep values** (the schema's `kd` section), used for the
+presentation's C1 and C3 students. Task 2.8 still sweeps τ ∈ {2, 4} × λ_kd ∈ {0.5, 0.7} on C1 by
+validation NLL, and any C1/C3 result reported in the paper uses the swept values or is rerun.
+**The logit cache is single-view:** logits are taken from the full unaugmented 224×224 image. The
+student trains on random resized crops (kept fraction U(0.9, 1.0)) and flips, so the KD target is
+for a slightly different view. The augmentation is mild, so this is accepted for now, and the
+mismatch is measured before 2.8. **The teacher's logits on its own training images** are sharper
+than on unseen ones. τ = 4 softens them, and the short teacher schedule limits memorisation. Recorded
+as a limitation. **Softmax students** take z_S as log p_S (exact up to float32's smallest normal),
+so training, checkpoints and INT8 export keep the baseline's model unchanged (`src/losses/kd.py`).
+Validation scores plain CE, so `val_loss` is the NLL that 2.8 selects on. Invalidates: nothing.
