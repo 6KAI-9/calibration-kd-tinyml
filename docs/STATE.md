@@ -18,6 +18,15 @@ Streamlit demo in `demo/` (launch: `powershell -ExecutionPolicy Bypass -File dem
 from `python scripts/build_demo_assets.py`). C1 (KD from Teacher A, τ=4 λ=0.5 PROVISIONAL, pre-sweep)
 runs through `scripts/run_kd_chain.sh c1 teacher_a_s1_fp32`. Every presentation number is single-seed.
 `make ci` now runs one pytest process per module (the single process exhausted WSL's 8 GB).
+**Done tonight:** C1 trained (50 epochs at `72847a8`), exported and evaluated (results committed). Its
+export first failed because inference loaded KDLoss; fixed at `7c6258d` (`src/models/io.py`), then the
+remaining chain steps ran by hand, since the resume guard correctly refused after `src/` changed.
+`make ci` exit 0 at `21566f4`. Demo: 5 models, latency benchmarked on Windows, screenshots and
+`walkthrough.webm` in `artifacts/demo/`. **Overnight (detached, `artifacts/overnight.log`):** Teacher B
+→ `make eval-teacher-b` → C3 chain → demo assets. After it: rerun `uv run --project demo python -m
+demo.bench` on Windows (latency for the new models) and commit Teacher B / C3 results.
+**Follow-up:** with the GPU visible, `tests/test_train.py` holds ~7 GB host RSS plus swap in `make ci`
+(3.9 GB CPU-only); it passes but is near WSL's cap.
 **Next:** check the C1 chain (`artifacts/c1_s1_chain.log`), rebuild demo assets, then the overnight
 stretch: `make train-teacher-b`, `make eval-teacher-b`, `bash scripts/run_kd_chain.sh c3 teacher_b_s1_fp32`.
 Paper work after the presentation: 2.8 sweep (τ/λ are provisional), seeds 2–3, the single-view cache
