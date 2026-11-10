@@ -1,15 +1,31 @@
 [theme]
-base = "light"
-primaryColor = "#2457d6"
-backgroundColor = "#fafaf8"
-secondaryBackgroundColor = "#eef0f4"
-textColor = "#1d2230"
-font = "sans serif"
+base = "dark"
+primaryColor = "#f2b33d"
+backgroundColor = "#0d1726"
+secondaryBackgroundColor = "#16263d"
+textColor = "#edf2f8"
+# Archivo is bundled in demo/static/fonts (served at app/static/...); see demo/theme.py.
+font = "Archivo, 'Segoe UI', sans-serif"
+headingFont = "Archivo, 'Segoe UI', sans-serif"
+
+[[theme.fontFaces]]
+family = "Archivo"
+url = "app/static/fonts/archivo-latin.woff2"
+weight = "100 900"
+
+[[theme.fontFaces]]
+family = "Archivo"
+url = "app/static/fonts/archivo-latin-ext.woff2"
+weight = "100 900"
 
 [server]
 headless = true
 fileWatcherType = "none"
 port = 8501
+enableStaticServing = true
+
+[client]
+toolbarMode = "viewer"
 
 [browser]
 gatherUsageStats = false
