@@ -10,7 +10,18 @@ is, it is wrong and fixing it is the next task. Append progress; never rewrite h
 **P1 — Baseline.** Closed by user decision — 11 of 14 tasks done; Gate 1 FAILED on record, no
 `phase-1-green` tag (DECISIONS.md 2026-11-02). P0 **GREEN**, tagged `phase-0-green` at `28e7d5b`.
 
-**Next:** presentation assets in `artifacts/presentation/` come first; no P2 work until they are done.
+**2026-11-10 session (user-directed presentation push, DECISIONS.md 2026-11-10 entries).**
+Presentation assets in `artifacts/presentation/` were done (deck, plots, numbers). Then: Teacher A
+seed 1 trained on the presentation schedule (10 epochs, selected epoch 2) and evaluated; KD (2.6/2.7)
+built and tested; focal loss and Teacher B selection built (2.4, 2.5 harness); a native-Windows
+Streamlit demo in `demo/` (launch: `powershell -ExecutionPolicy Bypass -File demo\run.ps1`, assets
+from `python scripts/build_demo_assets.py`). C1 (KD from Teacher A, τ=4 λ=0.5 PROVISIONAL, pre-sweep)
+runs through `scripts/run_kd_chain.sh c1 teacher_a_s1_fp32`. Every presentation number is single-seed.
+`make ci` now runs one pytest process per module (the single process exhausted WSL's 8 GB).
+**Next:** check the C1 chain (`artifacts/c1_s1_chain.log`), rebuild demo assets, then the overnight
+stretch: `make train-teacher-b`, `make eval-teacher-b`, `bash scripts/run_kd_chain.sh c3 teacher_b_s1_fp32`.
+Paper work after the presentation: 2.8 sweep (τ/λ are provisional), seeds 2–3, the single-view cache
+mismatch measurement, rerun teachers on the paper recipe or record why not.
 Decided (DECISIONS.md 2026-11-02, Gate 2 entry): 2.1 closed, no subsampling within the frame; spikes
 1.6b and 1.6c stay, non-blocking; top-label adaptive ECE for selection. **Before 1.6c or any teacher
 ECE is read:** measure ECE's bootstrap noise on the in-definition frame and fix Gate 2's floor.
@@ -113,7 +124,7 @@ agent must not decide that one alone (§17).
 ```
 P0  ██████████  17/17 — phase-0-green
 P1  ████████░░  11/14 tasks — closed by user decision, Gate 1 FAILED on record
-P2  ░░░░░░░░░░  2.1 closed; waits on the presentation assets
+P2  ████░░░░░░  2.1, 2.2, 2.2b, 2.4, 2.6, 2.7 done; 2.3/2.5 seed 1 only; 2.8, 2.9 open
 P3  ░░░░░░░░░░  blocked by P2
 P4  ░░░░░░░░░░  blocked by P3
 P5  ░░░░░░░░░░  blocked by P4
@@ -248,20 +259,22 @@ as they are discovered.
 
 - [x] 2.1 §5.2 subsample decision recorded in `DECISIONS.md` — no subsampling within the frame
       (DECISIONS.md 2026-11-02, Gate 2 entry)
-- [ ] 2.2 `src/models/teachers.py` — ResNet-50, gradient accumulation to effective batch ≥128;
+- [x] 2.2 `src/models/teachers.py` — ResNet-50, gradient accumulation to effective batch ≥128;
       tested opt-out from the determinism flags that cannot reach student training
       (`test_teacher_flag_opt_out`); `teacher.seeds` in `configs/experiment_schema.yaml`
-- [ ] 2.2b In-definition validation frame in `src/`, moved from `scripts/gate1_diagnostics.py`,
+- [x] 2.2b In-definition validation frame in `src/`, moved from `scripts/gate1_diagnostics.py`,
       before any selection reads it; 2.3, 2.5, 2.8 and Gate 2 select on it (DECISIONS.md 2026-11-02)
-- [ ] 2.3 3 Teacher A trained (standard CE), seeds 1–3, each keeping its **best validation accuracy**
+- [ ] 2.3 *Partial: seed 1 trained on the presentation schedule, selected epoch 2, results committed.*
+      3 Teacher A trained (standard CE), seeds 1–3, each keeping its **best validation accuracy**
       checkpoint online, with selection state surviving a resume; **re-estimate P2 compute from the
       first real teacher's epoch time**
-- [ ] 2.4 `src/losses/focal.py` (label smoothing is out of the grid — ablation only)
-- [ ] 2.5 3 Teacher B (**focal**) trained, seeds 1–3, each after its matched A seed; **lowest validation
+- [x] 2.4 `src/losses/focal.py` (label smoothing is out of the grid — ablation only)
+- [ ] 2.5 *Partial: harness + selection built and tested; seed 1 is the overnight stretch.*
+      3 Teacher B (**focal**) trained, seeds 1–3, each after its matched A seed; **lowest validation
       adaptive-ECE** within 1.0% of that A seed's selected accuracy, online
-- [ ] 2.6 One logit cache per teacher, checkpoint and cache hashed; `test_logit_cache` (100-sample
+- [x] 2.6 One logit cache per teacher, checkpoint and cache hashed; `test_logit_cache` (100-sample
       spot check vs live forward pass); `test_logit_cache_hash`: a KD student refuses a mismatch
-- [ ] 2.7 `src/losses/kd.py` — softmax KD
+- [x] 2.7 `src/losses/kd.py` — softmax KD
 - [ ] 2.8 τ ∈ {2,4} × λ_kd ∈ {0.5,0.7} swept on clean validation, **C1 only, student seed 1 from
       Teacher A seed 1, selected on
       validation NLL (never ECE)**, then fixed across all four cells
