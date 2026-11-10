@@ -133,7 +133,8 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs real
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("action", choices=("build", "check"))
     parser.add_argument("teacher", type=Path)
-    parser.add_argument("--batch-size", type=int, default=128)
+    # 64 = src.evaluate.PREDICT_BATCH, which fits the 8 GB GPU; 128 ran out of memory (2026-11-10)
+    parser.add_argument("--batch-size", type=int, default=64)
     args = parser.parse_args(argv)
     cache = CACHE_DIR / f"{args.teacher.stem}.npz"
     if args.action == "check":
