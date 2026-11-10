@@ -27,8 +27,14 @@ remaining chain steps ran by hand, since the resume guard correctly refused afte
 demo.bench` on Windows (latency for the new models) and commit Teacher B / C3 results.
 **Follow-up:** with the GPU visible, `tests/test_train.py` holds ~7 GB host RSS plus swap in `make ci`
 (3.9 GB CPU-only); it passes but is near WSL's cap.
-**Next:** check the C1 chain (`artifacts/c1_s1_chain.log`), rebuild demo assets, then the overnight
-stretch: `make train-teacher-b`, `make eval-teacher-b`, `bash scripts/run_kd_chain.sh c3 teacher_b_s1_fp32`.
+**Overnight done:** Teacher B (selected epoch 6; its lowest-ECE epoch missed the accuracy floor) and
+C3 trained, exported and evaluated; results committed at `261a327`. Demo assets rebuilt with all 8
+models (the first rebuild failed because the running Windows demo held the .tflite files open; stop the
+demo before `build_demo_assets.py`). Demo redesign merged at `3e5f083`.
+**STOP-AND-ASK pending (§17, "looks too good"):** C3's top-label ECE is far below C1's at no accuracy
+cost (`results/c3_s1_*`). Same recipe, splits and manifest as C1; only the teacher/cache differ. Not to
+be reported as a finding until the user decides how to check it (leak audit, seed 2).
+**Next:** the user's decision on C3. Re-record the walkthrough video with the new demo.
 Paper work after the presentation: 2.8 sweep (τ/λ are provisional), seeds 2–3, the single-view cache
 mismatch measurement, rerun teachers on the paper recipe or record why not.
 Decided (DECISIONS.md 2026-11-02, Gate 2 entry): 2.1 closed, no subsampling within the frame; spikes
