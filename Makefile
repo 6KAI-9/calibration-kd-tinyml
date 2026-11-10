@@ -90,7 +90,10 @@ ci:
 	$(ENV) ruff check src scripts tests
 	$(ENV) ruff format --check src scripts tests
 	$(ENV) mypy --strict src/metrics src/losses
-	$(ENV) python -m pytest -q --cov=src -m "not heavy"
+	@source scripts/env.sh; rm -f .coverage; failed=0; for f in tests/test_*.py; do \
+		code=0; python -m pytest -q --cov=src --cov-append -m "not heavy" "$$f" --cov-report= || code=$$?; \
+		[ $$code -eq 5 ] && code=0; [ $$code -ne 0 ] && { echo "FAILED: $$f"; failed=1; }; \
+	done; python -m coverage report --include="src/*" | tail -1; [ $$failed -eq 0 ] || exit 1
 	$(ENV) python -m pytest -q -m heavy
 	$(ENV) python -m pytest -q tests/test_metrics_*.py \
 		--cov=src/metrics --cov-branch --cov-report=term-missing --cov-fail-under=100

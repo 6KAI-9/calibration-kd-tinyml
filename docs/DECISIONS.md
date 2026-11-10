@@ -1368,3 +1368,14 @@ in-definition frame (`val_ece`, Gate 2's form). It keeps the lowest among epochs
 selected accuracy − 0.01. **"Within 1.0%" is read as one percentage point absolute.** Read as relative
 it would be about 0.9 point at this accuracy. A run with no epoch inside selects nothing and writes no
 checkpoint (`make train-teacher-b` exits 3), which is the γ loop-back. Invalidates: nothing.
+
+---
+
+## 2026-11-10 — `make ci` runs each non-heavy test module in its own process (tooling, §17)
+
+After this session's KD tests were merged, the single-process `pytest -m "not heavy"` grew to
+7.4 GB RSS plus 8 GB swap, filled WSL's cap and stalled the distro, so the run was killed. `make ci`
+now runs one pytest process per `tests/test_*.py` with `--cov-append`. Every test still runs, and
+coverage is still combined. A module whose tests are all `heavy` (pytest exit 5) is not a failure.
+The heavy set, the 100% metrics coverage gate and the determinism checks are unchanged
+(`tests/test_make_ci.py`). Invalidates: nothing (no test is skipped or narrowed).
