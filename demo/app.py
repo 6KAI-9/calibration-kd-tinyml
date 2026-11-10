@@ -14,24 +14,10 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from demo import core, views
+from demo import core, overview, theme, views
 
 st.set_page_config(page_title="Person detection demo", page_icon="🧍", layout="wide")
-st.markdown(
-    """<style>
-    .block-container {padding-top: 2.2rem; max-width: 1280px;}
-    .card {background: #ffffff; border: 1px solid #e3e6ec; border-radius: 10px;
-           padding: 0.9rem 1rem; margin-bottom: 0.7rem;}
-    .card h4 {margin: 0 0 0.2rem 0; font-size: 1.0rem;}
-    .muted {color: #5b6070; font-size: 0.85rem;}
-    .verdict-yes {color: #0b7a3e; font-weight: 600;}
-    .verdict-no {color: #444a59; font-weight: 600;}
-    .chip {display: inline-block; padding: 0.05rem 0.45rem; border-radius: 999px;
-           font-size: 0.78rem; margin: 0.1rem 0.15rem 0 0; border: 1px solid #d5d9e2;}
-    .ok {background: #e8f5ee;} .bad {background: #fdecec;}
-    </style>""",
-    unsafe_allow_html=True,
-)
+st.markdown(theme.css_block(), unsafe_allow_html=True)
 
 if not (core.assets_dir() / "models.json").is_file():
     st.error(
@@ -41,7 +27,10 @@ if not (core.assets_dir() / "models.json").is_file():
     st.stop()
 
 pages = [
-    st.Page(views.try_it, title="Try it", icon="📷", default=True, url_path="try"),
+    st.Page(
+        overview.page, title="Overview", icon="🎯", default=True, url_path="overview"
+    ),
+    st.Page(views.try_it, title="Try it", icon="📷", url_path="try"),
     st.Page(views.dataset, title="Dataset", icon="🖼️", url_path="dataset"),
     st.Page(views.models, title="Models", icon="📊", url_path="models"),
 ]

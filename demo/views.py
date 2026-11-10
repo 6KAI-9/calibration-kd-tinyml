@@ -9,15 +9,19 @@ from typing import Any
 import altair as alt
 import streamlit as st
 
-from demo import core
+from demo import core, theme
+from demo.overview import readout
+from demo.theme import COLORS
 
-# Validated categorical palette (dataviz reference instance), fixed slot per model, never cycled.
-COLORS = {
-    "teacher_a": "#2a78d6", "baseline_fp32": "#eb6834", "baseline_int8": "#1baf7a",
-    "c1_fp32": "#eda100", "c1_int8": "#e87ba4", "teacher_b": "#008300",
-    "c3_fp32": "#6250d6", "c3_int8": "#e34948",
-}  # fmt: skip
 PAGE = 24
+
+
+def _chart(chart: Any) -> None:
+    st.altair_chart(
+        chart.configure(**theme.altair_theme()["config"]),
+        use_container_width=True,
+        theme=None,
+    )
 
 
 @st.cache_data
@@ -79,30 +83,18 @@ def try_it() -> None:
     left, right = st.columns([2, 3], gap="large")
     left.image(data, use_container_width=True)
     rows = _rows()
-    with right:
-        for spec in _registry():
-            model = _classifiers()[spec["key"]]
-            start = time.perf_counter()
-            p = model.p_person(inputs[spec["resolution"]])
-            ms = (time.perf_counter() - start) * 1000.0
-            _card(spec, p, ms, rows.get(spec["key"], {}))
-
-
-def _card(spec: dict[str, Any], p: float, ms: float, row: dict[str, Any]) -> None:
-    verdict = (
-        '<span class="verdict-yes">person</span>'
-        if core.is_person(p)
-        else '<span class="verdict-no">no person</span>'
-    )
-    size = f"{row['size_kb']:,.0f} KB" if row else "—"
-    st.markdown(
-        f'<div class="card"><h4><span style="color:{COLORS[spec["key"]]}">●</span> '
-        f"{spec['label']}</h4><div class='muted'>{spec['arch']} · {spec['role']}</div>"
-        f"<div style='margin-top:.4rem'>p(person) = <b>{p:.3f}</b> → {verdict} · "
-        f"{ms:.1f} ms this image · {size}</div></div>",
-        unsafe_allow_html=True,
-    )
-    st.progress(min(max(p, 0.0), 1.0))
+    blocks = []
+    for spec in _registry():
+        model = _classifiers()[spec["key"]]
+        start = time.perf_counter()
+        p = model.p_person(inputs[spec["resolution"]])
+        ms = (time.perf_counter() - start) * 1000.0
+        row = rows.get(spec["key"], {})
+        size = f"{row['size_kb']:,.0f} KB" if row else "size unknown"
+        meta = f"{spec['arch']}, {size}, {ms:.1f} ms on this image"
+        blocks.append(readout(spec["label"], meta, min(max(p, 0.0), 1.0), spec["key"]))
+    right.markdown("".join(blocks), unsafe_allow_html=True)
+    right.caption("The white tick marks 0.5: right of it, the model says person.")
 
 
 def dataset() -> None:
@@ -126,10 +118,12 @@ def dataset() -> None:
         st.info("Pick at least one model.")
         return
     st.markdown(
-        " ".join(
+        '<div class="legend">'
+        + " ".join(
             f'<span class="chip"><span style="color:{COLORS[k]}">●</span> {labels[k]}</span>'
             for k in keys
-        ),
+        )
+        + "</div>",
         unsafe_allow_html=True,
     )
     shown = core.filter_items(items, split, choice, keys)
@@ -189,15 +183,13 @@ def models() -> None:
         st.caption(
             "Top-label confidence vs accuracy, 15 equal-width bins. On the diagonal is calibrated."
         )
-        st.altair_chart(
-            _reliability(rows, split, keys, labels), use_container_width=True
-        )
+        _chart(_reliability(rows, split, keys, labels))
     with right:
         st.subheader("Recall by person size (VWW)")
         st.caption(
             "Share of persons found, by the largest person's share of the image."
         )
-        st.altair_chart(_recall(rows, keys, labels), use_container_width=True)
+        _chart(_recall(rows, keys, labels))
 
 
 def _flat(row: dict[str, Any], latency: dict[str, Any] | None) -> dict[str, Any]:
@@ -225,7 +217,7 @@ def _reliability(
     scale = _color_scale(keys, labels)
     diagonal = (
         alt.Chart(alt.Data(values=[{"x": 0.5, "y": 0.5}, {"x": 1, "y": 1}]))
-        .mark_line(color="#9aa0ad", strokeDash=[4, 4], strokeWidth=1)
+        .mark_line(color=theme.MUTED, strokeDash=[4, 4], strokeWidth=1)
         .encode(x="x:Q", y="y:Q")
     )
     base = alt.Chart(alt.Data(values=data)).encode(
@@ -251,7 +243,12 @@ def _recall(
     order = rows[0]["vww_recall_by_size"]["bucket"]
     return (
         alt.Chart(alt.Data(values=data))
-        .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+        .mark_bar(
+            cornerRadiusTopLeft=3,
+            cornerRadiusTopRight=3,
+            stroke=theme.INK,
+            strokeWidth=2,
+        )
         .encode(
             x=alt.X(
                 "size:N",
