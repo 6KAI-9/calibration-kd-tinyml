@@ -41,3 +41,25 @@ def test_it_refuses_a_second_copy_and_uncommitted_training_code() -> None:
 
 def test_the_recipe_is_valid_shell() -> None:
     subprocess.run(["bash", "-n"], input=_recipe(), check=True, text=True)
+
+
+def _recipe_b() -> str:
+    return subprocess.run(
+        ["make", "-n", "train-teacher-b"],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=REPO,
+    ).stdout
+
+
+def test_teacher_b_is_focal_with_its_own_log_and_guard() -> None:
+    recipe = _recipe_b()
+    assert (
+        "CKD_TEACHER_NO_DETERMINISM=1 nohup python -u -m src.train_teacher "
+        "--cell teacher_b --objective focal --seed 1"
+    ) in recipe
+    assert ">> artifacts/teacher_b_s1_fp32.log 2>&1" in recipe
+    assert "pgrep -f '[s]rc.train_teacher --cell teacher_b'" in recipe
+    assert "git status --porcelain -- src configs pyproject.toml uv.lock" in recipe
+    subprocess.run(["bash", "-n"], input=recipe, check=True, text=True)

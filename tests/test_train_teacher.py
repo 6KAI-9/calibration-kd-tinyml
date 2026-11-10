@@ -180,3 +180,50 @@ def test_a_mixed_precision_accumulating_run_survives_a_resume(
     monkeypatch.setattr(checkpoint, "save", original)
     history = train_teacher.run_teacher(cfg, manifest, data_dir, out, **run)
     assert [e["epoch"] for e in history["epochs"]] == [0, 1]
+
+
+def _run_b(
+    frame: tuple[dict[str, Any], Path], out: Path, floor: float
+) -> dict[str, Any]:
+    manifest, data_dir = frame
+    return train_teacher.run_teacher(
+        TINY, manifest, data_dir, out, seed=1, cell="teacher_b", objective="focal",
+        weights=None, floor=floor,
+    )  # fmt: skip
+
+
+def test_a_focal_run_records_frame_ece_and_selects_on_it(
+    frame: tuple[dict[str, Any], Path], tmp_path: Path
+) -> None:
+    history = _run_b(frame, tmp_path / "out", floor=0.0)
+    assert all(0.0 <= e["val_ece"] <= 1.0 for e in history["epochs"])
+    assert history["selected_epoch"] == train_teacher.best_calibrated_epoch(
+        history["epochs"], 0.0
+    )
+    assert history["provenance"]["selection"] == train_teacher.SELECTION_B
+    assert history["provenance"]["accuracy_floor"] == 0.0
+    assert (tmp_path / "out" / "teacher_b_s1_fp32.keras").is_file()
+
+
+def test_a_focal_run_with_no_epoch_inside_the_floor_selects_nothing(
+    frame: tuple[dict[str, Any], Path], tmp_path: Path
+) -> None:
+    history = _run_b(frame, tmp_path / "out", floor=1.1)
+    assert history["selected_epoch"] is None
+    assert not (tmp_path / "out" / "teacher_b_s1_fp32.keras").exists()
+
+
+def test_focal_needs_a_floor_and_ce_refuses_one(
+    frame: tuple[dict[str, Any], Path], tmp_path: Path
+) -> None:
+    manifest, data_dir = frame
+    with pytest.raises(ValueError, match="floor"):
+        train_teacher.run_teacher(
+            TINY, manifest, data_dir, tmp_path, seed=1, cell="teacher_b",
+            objective="focal", weights=None,
+        )  # fmt: skip
+    with pytest.raises(ValueError, match="floor"):
+        train_teacher.run_teacher(
+            TINY, manifest, data_dir, tmp_path, seed=1, cell="teacher_a",
+            objective="ce", weights=None, floor=0.5,
+        )  # fmt: skip

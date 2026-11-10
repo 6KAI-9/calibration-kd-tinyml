@@ -157,8 +157,9 @@ def test_known_eval_splits_accepted(split: str) -> None:
     assert parse_result(make_result(split=split)).eval.split == split
 
 
-def test_teacher_results_are_outside_the_grid_but_valid() -> None:
+@pytest.mark.parametrize("cell", ["teacher_a", "teacher_b"])
+def test_teacher_results_are_outside_the_grid_but_valid(cell: str) -> None:
     result = parse_result(
-        make_result(cell="teacher_a", precision="fp32", rep=None, split="vww_test")
+        make_result(cell=cell, precision="fp32", rep=None, split="vww_test")
     )
-    assert result.provenance.cell == "teacher_a"
+    assert result.provenance.cell == cell

@@ -27,19 +27,29 @@ from pathlib import Path
 from typing import Any
 
 import keras
+import numpy as np
 import tensorflow as tf
 import yaml
 
 from src import checkpoint, determinism
 from src.data import frames, loader
 from src.data.augment import AugmentConfig
+from src.losses.focal import FocalLoss
+from src.metrics.ece import ADAPTIVE_BINS, ece_adaptive, top_label
 from src.models import teachers
 from src.train import _git_sha, epoch_seeds, manifest_sha256
 
 REPO = Path(__file__).resolve().parents[1]
 SCHEMA = REPO / "configs" / "experiment_schema.yaml"
-OBJECTIVES = ("ce",)  # focal joins at task 2.4
+OBJECTIVES = ("ce", "focal")
 SELECTION = "best val_accuracy, in-definition frame"
+SELECTION_B = (
+    "lowest val top-label adaptive-15 ECE, in-definition frame, among epochs with "
+    "val_accuracy >= Teacher A seed s selected accuracy - 0.01"
+)
+ACCURACY_MARGIN = (
+    0.01  # "within 1.0%" read as one point absolute (DECISIONS.md 2026-11-10)
+)
 EFFECTIVE_BATCH = 128  # ROADMAP §14 task 2.2
 
 
@@ -110,18 +120,46 @@ def best_epoch(epochs: list[dict[str, Any]]) -> int | None:
     return int(max(epochs, key=lambda e: (e["val_accuracy"], -e["epoch"]))["epoch"])
 
 
+def best_calibrated_epoch(epochs: list[dict[str, Any]], floor: float) -> int | None:
+    """Teacher B: lowest ``val_ece`` among epochs with ``val_accuracy >= floor``; earliest tie."""
+    inside = [e for e in epochs if e["val_accuracy"] >= floor]
+    if not inside:
+        return None
+    return int(min(inside, key=lambda e: (e["val_ece"], e["epoch"]))["epoch"])
+
+
+def accuracy_floor(artifacts: Path, seed: int) -> float:
+    """Teacher A seed ``seed``'s selected frame accuracy, minus the margin."""
+    path = artifacts / f"teacher_a_s{seed}_fp32.history.json"
+    if not path.is_file():
+        raise FileNotFoundError(f"Teacher A seed {seed} must train first: {path}")
+    history = json.loads(path.read_text("utf-8"))
+    selected = history["selected_epoch"]
+    if selected is None:
+        raise ValueError(f"Teacher A seed {seed} selected no epoch")
+    return float(history["epochs"][selected]["val_accuracy"]) - ACCURACY_MARGIN
+
+
+def _selector(floor: float | None) -> Any:
+    if floor is None:
+        return best_epoch
+    return lambda epochs: best_calibrated_epoch(epochs, floor)
+
+
 def _copy_atomically(source: Path, target: Path) -> None:
     temporary = target.with_name(f"{target.stem}.tmp{target.suffix}")
     shutil.copyfile(source, temporary)
     os.replace(temporary, target)
 
 
-def restore_best(saved: checkpoint.Checkpoint, best_path: Path) -> None:
+def restore_best(
+    saved: checkpoint.Checkpoint, best_path: Path, select: Any = best_epoch
+) -> None:
     """Repair a crash between committing an epoch and copying it as the new best.
 
     Only the newest epoch's copy can have been lost, and that epoch is still the checkpoint.
     """
-    if best_epoch(saved.epochs) == int(saved.epochs[-1]["epoch"]):
+    if select(saved.epochs) == int(saved.epochs[-1]["epoch"]):
         _copy_atomically(saved.path, best_path)
 
 
@@ -150,10 +188,19 @@ def run_teacher(
     cell: str,
     objective: str,
     weights: str | None = "imagenet",
+    floor: float | None = None,
+    focal_gamma: float = 2.0,
 ) -> dict[str, Any]:
-    """Train one teacher, or continue it; write ``{cell}_s{seed}_fp32.keras`` and its history."""
+    """Train one teacher, or continue it; write ``{cell}_s{seed}_fp32.keras`` and its history.
+
+    ``objective="focal"`` is Teacher B: focal loss, selected by ``best_calibrated_epoch`` against
+    ``floor`` (``accuracy_floor``). A B run with no epoch inside the floor writes no checkpoint.
+    """
     if objective not in OBJECTIVES:
         raise ValueError(f"objective {objective!r}: expected one of {OBJECTIVES}")
+    if (objective == "focal") != (floor is not None):
+        raise ValueError("focal teachers need an accuracy floor; CE teachers take none")
+    select = _selector(floor)
     train_records = loader.split_records(manifest, loader.TRAIN_SPLIT)
     val_records = frames.in_definition_records(
         manifest, loader.split_records(manifest, frames.VALIDATION_SPLIT)
@@ -165,12 +212,15 @@ def run_teacher(
     provenance: dict[str, Any] = {
         "cell": cell, "seed": seed, "objective": objective, "precision": "fp32",
         "splits": [loader.TRAIN_SPLIT, frames.VALIDATION_SPLIT],
-        "selection": SELECTION, "frame_n": int(val_records.labels.size),
+        "selection": SELECTION if floor is None else SELECTION_B,
+        "frame_n": int(val_records.labels.size),
         "manifest_sha256": manifest_sha256(manifest), "git_commit": _git_sha(),
         "tf_version": tf.__version__, "config": config,
         "pretrained": {"weights": weights, "sha256": _pretrained_sha(weights)},
         "determinism": determinism.describe(),
     }  # fmt: skip
+    if floor is not None:
+        provenance.update(accuracy_floor=floor, focal_gamma=focal_gamma)
     state_dir = out_dir / "checkpoints" / stem
     best_path = out_dir / f"{stem}.keras"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -182,7 +232,7 @@ def run_teacher(
         )
     else:
         checkpoint.require_same_run(saved.provenance, provenance)
-        restore_best(saved, best_path)
+        restore_best(saved, best_path, select)
         model = keras.saving.load_model(saved.path)
         epochs, provenance = saved.epochs, saved.provenance
         if saved.next_epoch < len(epoch_plan(cfg)):
@@ -204,7 +254,9 @@ def run_teacher(
                     learning_rate=learning_rate,
                     gradient_accumulation_steps=accumulation,
                 ),
-                loss=keras.losses.SparseCategoricalCrossentropy(),
+                loss=FocalLoss(gamma=focal_gamma)
+                if objective == "focal"
+                else keras.losses.SparseCategoricalCrossentropy(),
                 metrics=["accuracy"],
             )
         shuffle_seed, augment_seed = epoch_seeds(seed, epoch)
@@ -226,19 +278,30 @@ def run_teacher(
              "val_loss": float(val["loss"]), "val_accuracy": float(val["accuracy"]),
              "seconds": time.monotonic() - started}
         )  # fmt: skip
+        if floor is not None:
+            epochs[-1]["val_ece"] = _frame_ece(model, val_ds)
         print(json.dumps(epochs[-1]), flush=True)
         checkpoint.save(model, state_dir, provenance, epochs)
-        if best_epoch(epochs) == epoch:
+        if select(epochs) == epoch:
             latest = checkpoint.latest(state_dir)
             assert latest is not None
             _copy_atomically(latest.path, best_path)
     history = {
-        "provenance": provenance, "epochs": epochs, "selected_epoch": best_epoch(epochs),
+        "provenance": provenance, "epochs": epochs, "selected_epoch": select(epochs),
     }  # fmt: skip
     (out_dir / f"{stem}.history.json").write_text(
         json.dumps(history, indent=2), "utf-8"
     )
     return history
+
+
+def _frame_ece(model: Any, val_ds: Any) -> float:
+    """Top-label adaptive-15 ECE of ``model`` on the validation frame (Gate 2's form)."""
+    pairs = [(np.asarray(model(x, training=False))[:, 1], y.numpy()) for x, y in val_ds]
+    probs = np.concatenate([p for p, _ in pairs]).astype(np.float64)
+    labels = np.concatenate([y for _, y in pairs])
+    confidence, correct = top_label(probs, labels)
+    return float(ece_adaptive(confidence, correct, ADAPTIVE_BINS))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -254,10 +317,20 @@ def main(argv: list[str] | None = None) -> int:
     manifest = loader.read_manifest()
     if manifest_sha256(manifest) != loader.locked_manifest_sha256():
         raise RuntimeError("canonical manifest hash differs from the locked file hash")
-    run_teacher(
+    floor, gamma = None, 2.0
+    if args.objective == "focal":
+        floor = accuracy_floor(args.out, args.seed)
+        gamma = float(
+            yaml.safe_load(SCHEMA.read_text("utf-8"))["teacher"]["focal_gamma"]
+        )
+    history = run_teacher(
         TeacherConfig.from_schema(), manifest, args.data_dir, args.out,
-        seed=args.seed, cell=args.cell, objective=args.objective,
+        seed=args.seed, cell=args.cell, objective=args.objective, floor=floor,
+        focal_gamma=gamma,
     )  # fmt: skip
+    if history["selected_epoch"] is None:
+        print("no epoch inside the accuracy floor: nothing selected (γ loop-back)")
+        return 3
     return 0
 
 

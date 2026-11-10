@@ -7,10 +7,11 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eo pipefail -c
 ENV := source scripts/env.sh &&
 
-.PHONY: setup manifest audit-subgroups determinism p0 p1-gate ci metrics check-numbers train-baseline train-teacher eval-teacher
+.PHONY: setup manifest audit-subgroups determinism p0 p1-gate ci metrics check-numbers train-baseline train-teacher eval-teacher train-teacher-b eval-teacher-b
 
 BASELINE_LOG := artifacts/baseline_s1_fp32.log
 TEACHER_LOG := artifacts/teacher_a_s1_fp32.log
+TEACHER_B_LOG := artifacts/teacher_b_s1_fp32.log
 TEACHER_ENV := CKD_TEACHER_NO_DETERMINISM=1
 
 ## Install the locked environment.
@@ -65,6 +66,17 @@ eval-teacher:
 	$(ENV) $(TEACHER_ENV) python -m src.evaluate_teacher artifacts/teacher_a_s1_fp32.keras --cell teacher_a --seed 1
 	$(ENV) $(TEACHER_ENV) python -m src.evaluate_teacher artifacts/teacher_a_s1_fp32.keras --cell teacher_a --seed 1 --split wv_validation
 	$(ENV) python scripts/teacher_report.py
+
+## Teacher B seed 1 (focal), after Teacher A seed 1: selection reads A's history (DECISIONS.md).
+train-teacher-b:
+	@if pgrep -f '[s]rc.train_teacher --cell teacher_b' > /dev/null; then echo "already running; log: $(TEACHER_B_LOG)"; exit 1; fi
+	@if [ -n "$$(git status --porcelain -- src configs pyproject.toml uv.lock)" ]; then echo "commit the training code first"; exit 1; fi
+	@source scripts/env.sh; $(TEACHER_ENV) nohup python -u -m src.train_teacher --cell teacher_b --objective focal --seed 1 < /dev/null >> $(TEACHER_B_LOG) 2>&1 & echo "started, pid $$!"; sleep 30; kill -0 $$! 2> /dev/null || { echo "it died at startup; log: $(TEACHER_B_LOG)"; exit 1; }
+	@echo "log: $(TEACHER_B_LOG)"
+
+eval-teacher-b:
+	$(ENV) $(TEACHER_ENV) python -m src.evaluate_teacher artifacts/teacher_b_s1_fp32.keras --cell teacher_b --seed 1
+	$(ENV) $(TEACHER_ENV) python -m src.evaluate_teacher artifacts/teacher_b_s1_fp32.keras --cell teacher_b --seed 1 --split wv_validation
 
 ## Gate 1 (§15): the footprint and evaluator tests, then the decision from results files.
 p1-gate:

@@ -21,6 +21,7 @@ from typing import Any
 CELLS = (
     "baseline",
     "teacher_a",
+    "teacher_b",
     "c1",
     "c2",
     "c3",

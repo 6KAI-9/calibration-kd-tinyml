@@ -1356,3 +1356,15 @@ against its Keras self. All displayed metrics are copied by the builder from `re
 computed from the evaluators' per-image predictions. The live path's PIL resize differs from the
 evaluated TF resize, and `demo/tests` bounds the gap on real images. Single seed, no spread, stated
 on every page. Invalidates: nothing.
+
+---
+
+## 2026-11-10 — Teacher B: focal loss and the selection margin read as one point (convention, §17; flagged)
+
+`src/losses/focal.py`: `FL = -(1 - p_t)^γ log p_t`, with no class weight α, because the schema carries only
+`teacher.focal_gamma`; γ = 0 is CE. Teacher B uses Teacher A's recipe and the presentation schedule (its
+2026-11-10 entry). Its selection runs online: per epoch, the top-label adaptive-15 ECE on the
+in-definition frame (`val_ece`, Gate 2's form). It keeps the lowest among epochs with `val_accuracy` ≥ Teacher A seed s's
+selected accuracy − 0.01. **"Within 1.0%" is read as one percentage point absolute.** Read as relative
+it would be about 0.9 point at this accuracy. A run with no epoch inside selects nothing and writes no
+checkpoint (`make train-teacher-b` exits 3), which is the γ loop-back. Invalidates: nothing.
