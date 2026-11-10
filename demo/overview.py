@@ -91,7 +91,11 @@ def page() -> None:
     figure = ""
     if item is not None:
         jpeg = base64.b64encode((root / item["file"]).read_bytes()).decode()
+        int8_kb = labels[DEPLOYED]["size_kb"] if DEPLOYED in labels else None
+        status = f"INT8 model, {_size(int8_kb)}" if int8_kb else "INT8 model"
         figure = (
+            f'<div class="device"><div class="screen"><div class="bar"><span class="lens"></span>'
+            f"<span>{status}</span></div>"
             f'<div class="finder"><img alt="A VWW test image that contains a person" '
             f'style="width:100%" src="data:image/jpeg;base64,{jpeg}"><span class="c3"></span><span class="c4"></span>'
             f'<span class="rec">VWW test image {item["index"]}, contains a person</span></div>'
@@ -99,9 +103,11 @@ def page() -> None:
                       item["p"][REFERENCE], REFERENCE)
             + readout("MobileNet student, INT8", "the file that ships, 96×96",
                       item["p"][DEPLOYED], DEPLOYED)
+            + "</div></div>"
         )  # fmt: skip
     st.markdown(
-        '<div class="hero"><div><h1>Is someone there, and how sure is the model?</h1>'
+        '<div class="hero"><div><span class="pill">Knowledge distillation meets 8-bit '
+        "microcontrollers</span><h1>Is someone there, and how sure is the model?</h1>"
         "<p>A camera with a microcontroller has to decide on its own. A confident wrong answer "
         "costs more than an unsure one, so the model's confidence has to mean something.</p>"
         "<p>We distil a large network into one small enough for that chip, squeeze it to 8-bit "

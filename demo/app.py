@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from demo import core, overview, theme, views
 
-st.set_page_config(page_title="Person detection demo", page_icon="🧍", layout="wide")
+st.set_page_config(page_title="Person detection demo", layout="wide")
 st.markdown(theme.css_block(), unsafe_allow_html=True)
 
 if not (core.assets_dir() / "models.json").is_file():
@@ -27,12 +27,10 @@ if not (core.assets_dir() / "models.json").is_file():
     st.stop()
 
 pages = [
-    st.Page(
-        overview.page, title="Overview", icon="🎯", default=True, url_path="overview"
-    ),
-    st.Page(views.try_it, title="Try it", icon="📷", url_path="try"),
-    st.Page(views.dataset, title="Dataset", icon="🖼️", url_path="dataset"),
-    st.Page(views.models, title="Models", icon="📊", url_path="models"),
+    st.Page(overview.page, title="Overview", default=True, url_path="overview"),
+    st.Page(views.try_it, title="Try it", url_path="try"),
+    st.Page(views.dataset, title="Dataset", url_path="dataset"),
+    st.Page(views.models, title="Models", url_path="models"),
 ]
 with st.sidebar:
     st.markdown("### Person detection")

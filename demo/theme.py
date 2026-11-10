@@ -7,6 +7,7 @@ only (viewfinder brackets, step numerals) and never encodes a model.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 INK = "#0d1726"
@@ -23,21 +24,38 @@ COLORS = {
     "c3_fp32": "#9085e9", "c3_int8": "#e66767",
 }  # fmt: skip
 
+STATIC = Path(__file__).resolve().parent / "static"
 FONT = "Archivo, 'Segoe UI', system-ui, sans-serif"
+GLOW_BLUE, GLOW_VIOLET = "rgba(57,135,229,.48)", "rgba(144,133,233,.40)"
+
+# Archivo (SIL OFL, demo/static/fonts/OFL.txt) is served by Streamlit's static route, so the
+# demo renders the same with no internet. The theme's font (config.toml) carries the family to
+# Streamlit's own widgets; the CSS never sets font-family broadly, because that would turn
+# Material icon ligatures into their names ("keyboard_double_arrow_left").
+_FACES = "".join(
+    f"@font-face {{ font-family: 'Archivo'; src: url('app/static/fonts/{name}') format('woff2');"
+    f" font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: {rng}; }}\n"
+    for name, rng in (
+        ("archivo-latin.woff2", ("U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, "
+         "U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, "
+         "U+2193, U+2212, U+2215, U+FEFF, U+FFFD")),
+        ("archivo-latin-ext.woff2", ("U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, "
+         "U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, "
+         "U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF")),
+    )
+)  # fmt: skip
 
 CSS = f"""
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap"
-      rel="stylesheet">
 <style>
+{_FACES}
 :root {{ --ink:{INK}; --panel:{PANEL}; --line:{LINE}; --text:{TEXT}; --muted:{MUTED};
         --sodium:{SODIUM}; }}
-html, body, .stApp, [class*="st-"], button, input, textarea {{ font-family: {FONT}; }}
 .stApp {{ background: var(--ink); color: var(--text); }}
 .block-container {{ padding-top: 2.4rem; max-width: 1240px; }}
 h1, h2, h3 {{ font-family: {FONT}; font-stretch: 112%; letter-spacing: -0.015em; }}
 h1 {{ font-weight: 800; font-size: 2.6rem; line-height: 1.05; }}
 [data-testid="stSidebar"] {{ background: {PANEL}; border-right: 1px solid var(--line); }}
+[data-testid="stSidebarNavLink"] {{ border-radius: 8px; }}
 .muted {{ color: var(--muted); font-size: 0.9rem; }}
 :focus-visible {{ outline: 2px solid var(--sodium) !important; outline-offset: 2px; }}
 
@@ -59,11 +77,36 @@ h1 {{ font-weight: 800; font-size: 2.6rem; line-height: 1.05; }}
 @keyframes grow {{ from {{ transform: scaleX(0); }} to {{ transform: scaleX(1); }} }}
 
 /* Overview hero: the viewfinder. */
-.hero {{ display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 3rem;
-        align-items: center; margin: 1rem 0 3.2rem; }}
-.hero h1 {{ font-size: clamp(2.2rem, 4.2vw, 3.6rem); margin: 0 0 1.1rem; }}
+.hero {{ position: relative; display: grid; isolation: isolate;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 3.2rem; align-items: center;
+        margin: 0 0 3.4rem; padding: 3.2rem 2.6rem; border-radius: 28px; overflow: hidden;
+        border: 1px solid rgba(154,170,192,.16);
+        background: radial-gradient(60% 80% at 8% 0%, {GLOW_BLUE}, transparent 70%),
+                    radial-gradient(50% 70% at 100% 100%, {GLOW_VIOLET}, transparent 70%),
+                    radial-gradient(30% 40% at 78% 45%, rgba(242,179,61,.14), transparent 70%),
+                    linear-gradient(180deg, #111e33, #0d1726); }}
+.hero::after {{ content: ""; position: absolute; inset: 0; z-index: -1; opacity: .35;
+               background-image: linear-gradient(rgba(154,170,192,.07) 1px, transparent 1px),
+               linear-gradient(90deg, rgba(154,170,192,.07) 1px, transparent 1px);
+               background-size: 44px 44px;
+               mask-image: radial-gradient(70% 70% at 50% 40%, #000, transparent); }}
+.pill {{ display: inline-block; padding: .3rem .85rem; border-radius: 999px; font-size: .85rem;
+        color: var(--text); background: rgba(22,38,61,.7); border: 1px solid rgba(154,170,192,.28);
+        margin-bottom: 1.3rem; }}
+.hero h1 {{ font-size: clamp(2.2rem, 4.2vw, 3.6rem); margin: 0 0 1.1rem; color: transparent;
+           background: linear-gradient(180deg, #ffffff 30%, #b9c8de); -webkit-background-clip: text;
+           background-clip: text; }}
 .step .big.word {{ font-size: 1.45rem; padding-top: .45rem; }}
-.hero p {{ font-size: 1.15rem; line-height: 1.55; color: var(--muted); max-width: 34em; }}
+.hero p {{ font-size: 1.12rem; line-height: 1.6; color: var(--muted); max-width: 34em; }}
+.device {{ border-radius: 26px; padding: 12px; transform: perspective(1400px) rotateY(-9deg)
+          rotateX(4deg); transform-origin: 60% 50%; background: linear-gradient(160deg, #23385a, #0a1220);
+          box-shadow: 0 30px 80px -20px rgba(0,0,0,.65), 0 0 0 1px rgba(154,170,192,.22),
+                      0 0 60px -10px {GLOW_BLUE}; }}
+.device .screen {{ border-radius: 16px; background: #0a1220; padding: 12px 14px 6px; }}
+.device .bar {{ display: flex; justify-content: space-between; align-items: center;
+               font-size: .78rem; color: var(--muted); padding: 0 2px 10px; }}
+.device .lens {{ width: 10px; height: 10px; border-radius: 50%; background: #070d18;
+                box-shadow: 0 0 0 2px #2a3f5e, inset 0 0 3px #3987e5; }}
 .finder {{ position: relative; padding: 14px; }}
 .finder img {{ width: 100% !important; max-width: none !important; display: block;
                border-radius: 2px; }}
@@ -77,16 +120,19 @@ h1 {{ font-weight: 800; font-size: 2.6rem; line-height: 1.05; }}
                background: rgba(13,23,38,.72); padding: .15rem .5rem; border-radius: 3px; }}
 
 /* Pipeline: a real sequence, so it is numbered. */
-.steps {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
-         border-top: 1px solid var(--line); margin: 0.5rem 0 1rem; }}
-.step {{ padding: 1.2rem 1.4rem 1.2rem 0; }}
-.step + .step {{ padding-left: 1.4rem; border-left: 1px solid var(--line); }}
+.steps {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem;
+         margin: 0.5rem 0 1rem; }}
+.step {{ padding: 1.3rem 1.4rem; border-radius: 18px; border: 1px solid rgba(154,170,192,.16);
+        background: linear-gradient(180deg, rgba(22,38,61,.85), rgba(13,23,38,.6)); }}
+.step:last-child {{ border-color: rgba(242,179,61,.45);
+                   background: radial-gradient(90% 70% at 50% 0%, rgba(242,179,61,.12), transparent),
+                               linear-gradient(180deg, rgba(22,38,61,.85), rgba(13,23,38,.6)); }}
 .step .n {{ color: var(--sodium); font-weight: 800; font-stretch: 125%; font-size: 1rem; }}
-.step h3 {{ margin: .3rem 0 .4rem; font-size: 1.3rem; }}
+.step h3 {{ margin: .3rem 0 .4rem; font-size: 1.2rem; white-space: nowrap; }}
 .step .big {{ font-size: 2.1rem; font-weight: 800; font-stretch: 118%;
              font-variant-numeric: tabular-nums; line-height: 1.1; }}
 .step p {{ color: var(--muted); font-size: .92rem; line-height: 1.5; margin: .4rem 0 0; }}
-.shrink {{ font-size: 1.25rem; margin: 1.2rem 0 2.8rem; color: var(--text); }}
+.shrink {{ font-size: 1.25rem; margin: 1.8rem 0 2.8rem; color: var(--text); }}
 .shrink b {{ color: var(--sodium); font-stretch: 118%; }}
 .measure {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.2rem;
            margin-bottom: 2rem; }}
@@ -101,8 +147,12 @@ h1 {{ font-weight: 800; font-size: 2.6rem; line-height: 1.05; }}
 
 @media (max-width: 860px) {{
   .hero, .measure {{ grid-template-columns: 1fr; gap: 1.6rem; }}
+  .hero {{ padding: 1.8rem 1.2rem; }}
+  .device {{ transform: none; }}
+}}
+@media (max-width: 520px) {{
+  .steps {{ grid-template-columns: 1fr; }}
   .steps {{ grid-template-columns: 1fr 1fr; }}
-  .step:nth-child(3) {{ padding-left: 0; border-left: 0; }}
 }}
 @media (prefers-reduced-motion: reduce) {{ .fill {{ animation: none; }} }}
 </style>
