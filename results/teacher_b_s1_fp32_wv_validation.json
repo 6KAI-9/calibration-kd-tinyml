@@ -1,0 +1,40 @@
+{
+  "provenance": {
+    "cell": "teacher_b",
+    "seed": 1,
+    "precision": "fp32",
+    "rep": null,
+    "manifest_sha256": "31676fc6f308a9446e9e5feed4ccaceb6e3140223074804d6f85425aa70127a1",
+    "git_commit": "16ee29e9c151e29105cbd3cd33f674f33c842825",
+    "tf_version": "2.21.0",
+    "timestamp": "2026-11-10T17:26:33Z"
+  },
+  "eval": {
+    "split": "wv_validation",
+    "n": 18582,
+    "baseline": "none"
+  },
+  "metrics": {
+    "accuracy": 0.8629856850715747,
+    "f1": 0.8476726097882015,
+    "ece": {
+      "top_label_ew10": 0.04085408758664567,
+      "top_label_ew15": 0.04087170645627275,
+      "top_label_ew20": 0.042837690023675094,
+      "top_label_adaptive15": 0.0423919524389121,
+      "positive_class_ew10": 0.10905664788275202,
+      "positive_class_ew15": 0.10905664788275202,
+      "positive_class_ew20": 0.10905664788275202,
+      "positive_class_adaptive15": 0.10951431391962388
+    },
+    "nll": 0.3598738303094216,
+    "nll_clipped": 0,
+    "n_ties": 0,
+    "evidence": null,
+    "brier": 0.10785648822611821,
+    "aurc": 0.06235560710326468,
+    "excess_aurc": 0.05250473849421133,
+    "size_kb": null,
+    "arena_kb": null
+  }
+}

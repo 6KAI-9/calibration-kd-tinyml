@@ -1,0 +1,40 @@
+{
+  "provenance": {
+    "cell": "c3",
+    "seed": 1,
+    "precision": "fp32",
+    "rep": null,
+    "manifest_sha256": "4e2a3baedf8155ce4e8a36cb10d8c32854e8fb5c7da933fd13f015daf5f5a655",
+    "git_commit": "16ee29e9c151e29105cbd3cd33f674f33c842825",
+    "tf_version": "2.21.0",
+    "timestamp": "2026-11-10T18:56:22Z"
+  },
+  "eval": {
+    "split": "vww_test",
+    "n": 8053,
+    "baseline": "none"
+  },
+  "metrics": {
+    "accuracy": 0.809884515087545,
+    "f1": 0.7949645105129235,
+    "ece": {
+      "top_label_ew10": 0.015813109687336718,
+      "top_label_ew15": 0.017000401520487034,
+      "top_label_ew20": 0.015813109687336718,
+      "top_label_adaptive15": 0.02027136167955668,
+      "positive_class_ew10": 0.034629026996164936,
+      "positive_class_ew15": 0.034629026996164936,
+      "positive_class_ew20": 0.034629026996164936,
+      "positive_class_adaptive15": 0.035043970811138324
+    },
+    "nll": 0.4330456410799082,
+    "nll_clipped": 0,
+    "n_ties": 0,
+    "evidence": null,
+    "brier": 0.13668891352290857,
+    "aurc": 0.09604016158333543,
+    "excess_aurc": 0.07668805014594281,
+    "size_kb": null,
+    "arena_kb": null
+  }
+}
