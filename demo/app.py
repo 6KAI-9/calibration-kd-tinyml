@@ -36,7 +36,12 @@ pages = [
     st.Page(PAGES[key], title=nav.TITLES[key], url_path=key, default=key == "overview")
     for key in nav.ORDER
 ]
-st.navigation(pages, position="top").run()
+current = st.navigation(pages, position="hidden")
+# The nav lives in the page flow, so it scrolls away instead of covering the content.
+with st.container(horizontal=True, horizontal_alignment="center", key="topnav"):
+    for page in pages:
+        st.page_link(page, label=page.title)
+current.run()
 st.caption(
     "Honest reporting: one training seed per model, so differences between models are "
     "descriptive, not significant. The ResNet50 teacher is the accurate reference, not the "

@@ -66,10 +66,15 @@ CSS = f"""
         --text:{TEXT}; --muted:{MUTED}; --faint:{FAINT}; --cobalt:{COBALT};
         --cobalt-hover:{COBALT_HOVER}; --lime:{LIME}; --ease:{EASE}; }}
 .stApp {{ background: var(--ink); color: var(--text); }}
-.block-container {{ padding-top: 4rem; max-width: 1280px; }}
+.block-container {{ padding-top: 24px; max-width: 1280px; }}
 h1, h2, h3 {{ font-family: {FONT}; letter-spacing: -0.02em; font-weight: 600; }}
 h1 {{ font-size: 48px; line-height: 48px; }}
-[data-testid="stHeader"] {{ background: rgba(0,0,0,.72); backdrop-filter: blur(16px); }}
+[data-testid="stHeader"] {{ display: none; }}
+.st-key-topnav {{ width: fit-content !important; margin: 0 auto 32px; padding: 4px 8px;
+                 gap: 4px; border-radius: 9999px; border: 1px solid var(--line);
+                 background: var(--panel); position: relative; z-index: 2; }}
+.st-key-topnav [data-testid="stPageLink"] a {{ border-radius: 9999px; padding: 4px 12px; }}
+.st-key-topnav [data-testid="stPageLink"] a[aria-current="page"] {{ background: var(--raised); }}
 .muted {{ color: var(--muted); font-size: 14px; line-height: 20px; }}
 :focus-visible {{ outline: 2px solid var(--lime) !important; outline-offset: 2px; }}
 .readout {{ display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px;
