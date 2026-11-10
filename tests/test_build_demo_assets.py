@@ -86,6 +86,41 @@ def test_a_table_row_reads_results_and_scores_auc_from_predictions() -> None:
     json.dumps(row)
 
 
+def _result(tmp: Path, stem: str, split: str, acc: float, ece: float) -> None:
+    metrics = {
+        "accuracy": acc,
+        "nll": 0.5 - acc / 10,
+        "ece": {"top_label_adaptive15": ece, "positive_class_adaptive15": 2 * ece},
+    }
+    (tmp / f"{stem}_{split}.json").write_text(json.dumps({"metrics": metrics}))  # fmt: skip
+
+
+def test_seed_spread_reads_every_seed_of_a_stem(tmp_path: Path) -> None:
+    for seed, acc, ece in ((1, 0.80, 0.09), (2, 0.78, 0.05), (3, 0.81, 0.07)):
+        _result(tmp_path, f"c1_s{seed}_int8_cleanrep", "wv_validation", acc, ece)
+    _result(tmp_path, "c1_s1_fp32", "wv_validation", 0.5, 0.5)  # other precision
+    _result(tmp_path, "c11_s2_int8_cleanrep", "wv_validation", 0.1, 0.9)  # other cell
+    spread = bda.seed_spread("c1_s1_int8_cleanrep", "wv_validation", tmp_path)
+    assert spread["seeds"] == [1, 2, 3]
+    assert spread["accuracy"] == [0.78, 0.81]
+    assert spread["ece_top_label"] == [0.05, 0.09]
+    assert spread["ece_positive_class"] == [0.1, 0.18]
+    assert spread["nll"] == pytest.approx([0.5 - 0.081, 0.5 - 0.078])
+
+
+def test_seed_spread_of_a_single_seed_is_that_seed(tmp_path: Path) -> None:
+    _result(tmp_path, "teacher_a_s1_fp32", "vww_test", 0.9, 0.02)
+    spread = bda.seed_spread("teacher_a_s1_fp32", "vww_test", tmp_path)
+    assert spread["seeds"] == [1] and spread["accuracy"] == [0.9, 0.9]
+
+
+def test_the_table_note_says_how_many_seeds_it_covers() -> None:
+    assert bda.table_note([1, 1]) == "single seed per model, no seed spread"
+    assert bda.table_note([2, 2, 1]) == (
+        "seed-1 values, with the min to max range over the seeds available (up to 2)"
+    )
+
+
 def test_the_teacher_is_labelled_the_reference_not_the_device_model() -> None:
     teacher = next(m for m in bda.MODELS if m["key"] == "teacher_a")
     assert "not the on-device model" in teacher["role"]

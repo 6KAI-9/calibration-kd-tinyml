@@ -65,6 +65,16 @@ def test_words_keep_line_breaks() -> None:
     assert "<br>" in overview.words("Is someone there\nAnd how sure")
 
 
+def test_the_seed_line_follows_the_model_table() -> None:
+    assert (
+        overview.seed_line([{"seeds": 1}, {"seeds": 1}])
+        == "Single training seed per model"
+    )
+    assert overview.seed_line([{"seeds": 2}, {"seeds": 1}]) == (
+        "Up to 2 training seeds per model, ranges on the Models page"
+    )
+
+
 def test_navigation_puts_try_it_last() -> None:
     from demo import nav
 

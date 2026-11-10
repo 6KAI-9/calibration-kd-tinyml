@@ -7,6 +7,7 @@ project's results files and per-image predictions). Single seed per model, no se
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -42,8 +43,9 @@ with st.container(horizontal=True, horizontal_alignment="center", key="topnav"):
     for page in pages:
         st.page_link(page, label=page.title)
 current.run()
+_note = json.loads((core.assets_dir() / "model_table.json").read_text("utf-8"))["note"]
 st.caption(
-    "Honest reporting: one training seed per model, so differences between models are "
+    f"Honest reporting: {_note}. With this few seeds, differences between models are "
     "descriptive, not significant. The ResNet50 teacher is the accurate reference, not the "
     "on-device model. The Wake Vision test split stays sealed."
 )
