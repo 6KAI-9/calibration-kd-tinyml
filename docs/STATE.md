@@ -34,7 +34,13 @@ demo before `build_demo_assets.py`). Demo redesign merged at `3e5f083`.
 **STOP-AND-ASK pending (§17, "looks too good"):** C3's top-label ECE is far below C1's at no accuracy
 cost (`results/c3_s1_*`). Same recipe, splits and manifest as C1; only the teacher/cache differ. Not to
 be reported as a finding until the user decides how to check it (leak audit, seed 2).
-**Next:** the user's decision on C3. Re-record the walkthrough video with the new demo.
+**Leak audit (user chose option 1): AUDIT_OK** — `results/diagnostics/c3_leak_audit.{py,txt}`. Metrics
+recomputed independently from saved predictions with manifest labels; both caches cover exactly the
+training records; train/validation shards disjoint; no exact-duplicate images between training and
+either eval set. The gap also holds on VWW test, which no selection step ever read. Descriptively,
+Teacher B is underconfident and C3 is less overconfident than C1, consistent with softer KD targets.
+Still one seed: no claim until seeds 2–3. The user decides whether C3 is presented.
+**Next:** the user's decision on presenting C3; design discussion; re-record the walkthrough video.
 Paper work after the presentation: 2.8 sweep (τ/λ are provisional), seeds 2–3, the single-view cache
 mismatch measurement, rerun teachers on the paper recipe or record why not.
 Decided (DECISIONS.md 2026-11-02, Gate 2 entry): 2.1 closed, no subsampling within the frame; spikes

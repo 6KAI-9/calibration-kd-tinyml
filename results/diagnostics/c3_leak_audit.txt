@@ -1,0 +1,37 @@
+PASS c1_s1_int8_cleanrep wv_validation: stored labels == manifest labels (n=18582)
+PASS c1_s1_int8_cleanrep wv_validation: accuracy recomputed 0.7916 vs reported 0.7916
+PASS c1_s1_int8_cleanrep wv_validation: top-label adaptive ECE recomputed 0.0895 vs reported 0.0895
+PASS c1_s1_int8_cleanrep vww_test: stored labels == manifest labels (n=8053)
+PASS c1_s1_int8_cleanrep vww_test: accuracy recomputed 0.8024 vs reported 0.8024
+PASS c1_s1_int8_cleanrep vww_test: top-label adaptive ECE recomputed 0.0515 vs reported 0.0515
+PASS c3_s1_int8_cleanrep wv_validation: stored labels == manifest labels (n=18582)
+PASS c3_s1_int8_cleanrep wv_validation: accuracy recomputed 0.8010 vs reported 0.8010
+PASS c3_s1_int8_cleanrep wv_validation: top-label adaptive ECE recomputed 0.0244 vs reported 0.0248
+PASS c3_s1_int8_cleanrep vww_test: stored labels == manifest labels (n=8053)
+PASS c3_s1_int8_cleanrep vww_test: accuracy recomputed 0.8075 vs reported 0.8075
+PASS c3_s1_int8_cleanrep vww_test: top-label adaptive ECE recomputed 0.0207 vs reported 0.0214
+PASS c1_s1_fp32 wv_validation: stored labels == manifest labels (n=18582)
+PASS c1_s1_fp32 wv_validation: accuracy recomputed 0.7941 vs reported 0.7941
+PASS c1_s1_fp32 wv_validation: top-label adaptive ECE recomputed 0.0886 vs reported 0.0886
+PASS c1_s1_fp32 vww_test: stored labels == manifest labels (n=8053)
+PASS c1_s1_fp32 vww_test: accuracy recomputed 0.8098 vs reported 0.8098
+PASS c1_s1_fp32 vww_test: top-label adaptive ECE recomputed 0.0461 vs reported 0.0461
+PASS c3_s1_fp32 wv_validation: stored labels == manifest labels (n=18582)
+PASS c3_s1_fp32 wv_validation: accuracy recomputed 0.8024 vs reported 0.8024
+PASS c3_s1_fp32 wv_validation: top-label adaptive ECE recomputed 0.0238 vs reported 0.0238
+PASS c3_s1_fp32 vww_test: stored labels == manifest labels (n=8053)
+PASS c3_s1_fp32 vww_test: accuracy recomputed 0.8099 vs reported 0.8099
+PASS c3_s1_fp32 vww_test: top-label adaptive ECE recomputed 0.0203 vs reported 0.0203
+PASS C1 and C3 INT8 files differ
+INFO C1 vs C3 INT8 p(person) on WV val: corr 0.891, mean |diff| 0.125
+INFO c1: teacher teacher_a_s1_fp32.keras, cache teacher_a_s1_fp32.npz, tau 4.0, lambda 0.5
+INFO c3: teacher teacher_b_s1_fp32.keras, cache teacher_b_s1_fp32.npz, tau 4.0, lambda 0.5
+PASS teacher_a_s1_fp32 cache: (shard,row) == training records, n=104020
+PASS teacher_a_s1_fp32 cache: shard splits ['train_quality']
+PASS teacher_b_s1_fp32 cache: (shard,row) == training records, n=104020
+PASS teacher_b_s1_fp32 cache: shard splits ['train_quality']
+PASS train and validation shards disjoint
+INFO unique images: train 104020, wv_val 18582, vww_test 8053
+PASS exact duplicates train/wv_val: 0
+PASS exact duplicates train/vww_test: 0
+AUDIT_OK
