@@ -204,7 +204,8 @@ def _flat(row: dict[str, Any], latency: dict[str, Any] | None) -> dict[str, Any]
     v, w = row["vww_test"], row["wv_validation"]
     return {
         "Model": row["label"], "Precision": row["precision"],
-        "On device": "yes" if row["on_device"] else "no (reference)",
+        "On device": "yes" if row["on_device"]
+        else ("no (reference)" if "ResNet" in row["arch"] else "no (FP32 twin)"),
         "VWW acc": round(v["accuracy"], 4), "VWW AUC": round(v["auc"], 4),
         "WV val acc": round(w["accuracy"], 4), "WV val AUC": round(w["auc"], 4),
         "ECE top-label (WV val)": round(w["ece_top_label"], 4),
