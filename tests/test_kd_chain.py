@@ -37,7 +37,9 @@ def test_only_the_cache_steps_opt_out_of_the_determinism_flags() -> None:
 def test_it_stops_on_the_first_failure_and_refuses_uncommitted_code() -> None:
     text = SCRIPT.read_text("utf-8")
     assert "set -euo pipefail" in text
-    assert "git status --porcelain -- src configs scripts pyproject.toml uv.lock" in text
+    assert (
+        "git status --porcelain -- src configs scripts pyproject.toml uv.lock" in text
+    )
 
 
 def test_an_existing_cache_is_never_rebuilt() -> None:
@@ -46,7 +48,9 @@ def test_an_existing_cache_is_never_rebuilt() -> None:
 
 
 def test_it_needs_a_cell_and_a_teacher() -> None:
-    result = subprocess.run(["bash", str(SCRIPT)], capture_output=True, text=True, cwd=REPO)
+    result = subprocess.run(
+        ["bash", str(SCRIPT)], check=False, capture_output=True, text=True, cwd=REPO
+    )
     assert result.returncode == 2 and "usage" in result.stderr
 
 

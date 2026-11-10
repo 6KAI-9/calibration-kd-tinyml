@@ -1,0 +1,256 @@
+"""The three pages. Numbers come from ``model_table.json`` / ``latency.json``, never typed here."""
+
+from __future__ import annotations
+
+import json
+import time
+from typing import Any
+
+import altair as alt
+import streamlit as st
+
+from demo import core
+
+# Validated categorical palette (dataviz reference instance), fixed slot per model, never cycled.
+COLORS = {
+    "teacher_a": "#2a78d6", "baseline_fp32": "#eb6834", "baseline_int8": "#1baf7a",
+    "c1_fp32": "#eda100", "c1_int8": "#e87ba4", "teacher_b": "#008300",
+    "c3_fp32": "#6250d6", "c3_int8": "#e34948",
+}  # fmt: skip
+PAGE = 24
+
+
+@st.cache_data
+def _json(name: str) -> Any:
+    path = core.assets_dir() / name
+    return json.loads(path.read_text("utf-8")) if path.is_file() else None
+
+
+@st.cache_resource
+def _classifiers() -> dict[str, core.Classifier]:
+    return {s["key"]: core.Classifier(s) for s in core.load_registry()}
+
+
+def _registry() -> list[dict[str, Any]]:
+    return core.load_registry()
+
+
+def _rows() -> dict[str, dict[str, Any]]:
+    return {r["key"]: r for r in _json("model_table.json")["models"]}
+
+
+def _color_scale(keys: list[str], labels: dict[str, str]) -> alt.Scale:
+    return alt.Scale(domain=[labels[k] for k in keys], range=[COLORS[k] for k in keys])
+
+
+def try_it() -> None:
+    """Upload or snap a photo; every model's p(person), latency and size."""
+    st.title("Try it")
+    st.caption(
+        "Every model runs here on one CPU thread through the TFLite runtime. INT8 models are "
+        "the deployable ones; the ResNet-50 teacher is the accurate reference, not the "
+        "on-device model."
+    )
+    if core.training_active():
+        st.warning(
+            "A training run is active, so live inference is paused to protect it."
+        )
+        return
+    upload, camera = st.tabs(["Upload a photo", "Webcam snapshot"])
+    with upload:
+        file = st.file_uploader("Image", type=["jpg", "jpeg", "png", "webp", "bmp"])
+    with camera:
+        snap = st.camera_input("Take a snapshot")
+    source = snap or file
+    if source is None:
+        st.info("Upload a photo or take a webcam snapshot to see what each model says.")
+        return
+    data = source.getvalue()
+    try:
+        inputs = {r: core.preprocess(data, r) for r in (96, 224)}
+    except ValueError as error:
+        st.error(str(error))
+        return
+    left, right = st.columns([2, 3], gap="large")
+    left.image(data, use_container_width=True)
+    rows = _rows()
+    with right:
+        for spec in _registry():
+            model = _classifiers()[spec["key"]]
+            start = time.perf_counter()
+            p = model.p_person(inputs[spec["resolution"]])
+            ms = (time.perf_counter() - start) * 1000.0
+            _card(spec, p, ms, rows.get(spec["key"], {}))
+
+
+def _card(spec: dict[str, Any], p: float, ms: float, row: dict[str, Any]) -> None:
+    verdict = (
+        '<span class="verdict-yes">person</span>'
+        if core.is_person(p)
+        else '<span class="verdict-no">no person</span>'
+    )
+    size = f"{row['size_kb']:,.0f} KB" if row else "—"
+    st.markdown(
+        f'<div class="card"><h4><span style="color:{COLORS[spec["key"]]}">●</span> '
+        f"{spec['label']}</h4><div class='muted'>{spec['arch']} · {spec['role']}</div>"
+        f"<div style='margin-top:.4rem'>p(person) = <b>{p:.3f}</b> → {verdict} · "
+        f"{ms:.1f} ms this image · {size}</div></div>",
+        unsafe_allow_html=True,
+    )
+    st.progress(min(max(p, 0.0), 1.0))
+
+
+def dataset() -> None:
+    """Browse a stratified sample of both evaluation sets, every model against the label."""
+    st.title("Dataset")
+    st.caption(
+        "A stratified sample (by label and by whether any model errs), so errors are easy to "
+        "find. It is **not representative**: accuracy is on the Models page, from full sets. "
+        "Probabilities are the ones the evaluation pipeline produced."
+    )
+    items = _json("items.json")
+    registry = _registry()
+    labels = {s["key"]: s["label"] for s in registry}
+    c1, c2, c3 = st.columns([2, 2, 3])
+    split = c1.selectbox("Set", list(core.SPLITS), format_func=core.SPLITS.get)
+    choice = c2.radio("Show", core.FILTERS, horizontal=True)
+    keys = c3.multiselect(
+        "Models", list(labels), default=list(labels), format_func=labels.get
+    )
+    if not keys:
+        st.info("Pick at least one model.")
+        return
+    shown = core.filter_items(items, split, choice, keys)
+    pages = max(1, (len(shown) + PAGE - 1) // PAGE)
+    page = st.number_input(f"Page (of {pages}) · {len(shown)} images", 1, pages, 1)
+    for start in range(0, PAGE, 4):
+        columns = st.columns(4)
+        for column, item in zip(columns, shown[(page - 1) * PAGE + start :][:4]):
+            truth = "person" if item["label"] == 1 else "no person"
+            column.image(
+                str(core.assets_dir() / item["file"]), use_container_width=True
+            )
+            chips = "".join(
+                f'<span class="chip {"ok" if core.is_person(item["p"][k]) == (item["label"] == 1) else "bad"}">'
+                f'<span style="color:{COLORS[k]}">●</span> {item["p"][k]:.2f}</span>'
+                for k in keys
+            )
+            column.markdown(
+                f"<div class='muted'>truth: <b>{truth}</b></div>{chips}",
+                unsafe_allow_html=True,
+            )
+    st.caption(
+        "Chip = a model's p(person); green when it agrees with the label at p > 0.5."
+    )
+
+
+def models() -> None:
+    """The table, then reliability and recall-by-size figures."""
+    st.title("Models")
+    table = _json("model_table.json")
+    latency = _json("latency.json")
+    rows = table["models"]
+    st.caption(
+        f"{table['note'].capitalize()}. Accuracy, ECE (adaptive, 15 bins) and NLL copied from "
+        "`results/*.json`; AUC, reliability and recall by size computed from the same "
+        "per-image predictions. Latency: median of 200 single-image runs, one CPU thread"
+        + (
+            f", on {latency['machine']}."
+            if latency
+            else " (run `demo.bench` to measure)."
+        )
+    )
+    st.dataframe(
+        [_flat(r, latency) for r in rows], hide_index=True, use_container_width=True
+    )
+    st.caption(
+        "ResNet-50 rows are the accurate reference, not the on-device model. INT8 sizes are "
+        "the deployed flatbuffers. Gate 1's FP32 VWW floor failed on record for the baseline "
+        "(see the project's DECISIONS log)."
+    )
+    split = st.radio(
+        "Set", list(core.SPLITS), format_func=core.SPLITS.get, horizontal=True
+    )
+    labels = {r["key"]: r["label"] for r in rows}
+    keys = [r["key"] for r in rows]
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.subheader("Reliability")
+        st.caption(
+            "Top-label confidence vs accuracy, 15 equal-width bins. On the diagonal is calibrated."
+        )
+        st.altair_chart(
+            _reliability(rows, split, keys, labels), use_container_width=True
+        )
+    with right:
+        st.subheader("Recall by person size (VWW)")
+        st.caption(
+            "Share of persons found, by the largest person's share of the image."
+        )
+        st.altair_chart(_recall(rows, keys, labels), use_container_width=True)
+
+
+def _flat(row: dict[str, Any], latency: dict[str, Any] | None) -> dict[str, Any]:
+    v, w = row["vww_test"], row["wv_validation"]
+    return {
+        "Model": row["label"], "Precision": row["precision"],
+        "On device": "yes" if row["on_device"] else "no (reference)",
+        "VWW acc": round(v["accuracy"], 4), "VWW AUC": round(v["auc"], 4),
+        "WV val acc": round(w["accuracy"], 4), "WV val AUC": round(w["auc"], 4),
+        "ECE top-label (WV val)": round(w["ece_top_label"], 4),
+        "ECE positive (WV val)": round(w["ece_positive_class"], 4),
+        "NLL (WV val)": round(w["nll"], 4), "Size KB": round(row["size_kb"], 1),
+        "Params": row["params"],
+        "Latency ms": round(latency["ms"][row["key"]], 2)
+        if latency and row["key"] in latency["ms"] else None,
+        "Seeds": row["seeds"],
+    }  # fmt: skip
+
+
+def _reliability(
+    rows: list[dict[str, Any]], split: str, keys: list[str], labels: dict[str, str]
+) -> alt.LayerChart:
+    data = [{"model": r["label"], **b} for r in rows for b in r[split]["reliability"]]
+    scale = _color_scale(keys, labels)
+    diagonal = (
+        alt.Chart(alt.Data(values=[{"x": 0.5, "y": 0.5}, {"x": 1, "y": 1}]))
+        .mark_line(color="#9aa0ad", strokeDash=[4, 4], strokeWidth=1)
+        .encode(x="x:Q", y="y:Q")
+    )
+    base = alt.Chart(alt.Data(values=data)).encode(
+        x=alt.X("confidence:Q", scale=alt.Scale(domain=[0.5, 1]), title="confidence"),
+        y=alt.Y("accuracy:Q", scale=alt.Scale(domain=[0, 1]), title="accuracy"),
+        color=alt.Color("model:N", scale=scale, legend=alt.Legend(orient="bottom", columns=2)),
+        tooltip=["model:N", alt.Tooltip("confidence:Q", format=".3f"),
+                 alt.Tooltip("accuracy:Q", format=".3f"), "n:Q"],
+    )  # fmt: skip
+    lines = base.mark_line(strokeWidth=2) + base.mark_point(size=64, filled=True)
+    return (diagonal + lines).properties(height=360)
+
+
+def _recall(
+    rows: list[dict[str, Any]], keys: list[str], labels: dict[str, str]
+) -> alt.Chart:
+    data = [
+        {"model": r["label"], "size": b, "recall": rec, "n": n}
+        for r in rows
+        for b, rec, n in zip(r["vww_recall_by_size"]["bucket"], r["vww_recall_by_size"]["recall"],
+                             r["vww_recall_by_size"]["n"], strict=True)
+    ]  # fmt: skip
+    order = rows[0]["vww_recall_by_size"]["bucket"]
+    return (
+        alt.Chart(alt.Data(values=data))
+        .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
+        .encode(
+            x=alt.X("size:N", sort=order, title="largest person, share of image"),
+            xOffset=alt.XOffset("model:N", sort=[labels[k] for k in keys]),
+            y=alt.Y("recall:Q", scale=alt.Scale(domain=[0, 1]), title="recall"),
+            color=alt.Color(
+                "model:N",
+                scale=_color_scale(keys, labels),
+                legend=alt.Legend(orient="bottom", columns=2),
+            ),
+            tooltip=["model:N", "size:N", alt.Tooltip("recall:Q", format=".3f"), "n:Q"],
+        )
+        .properties(height=360)
+    )

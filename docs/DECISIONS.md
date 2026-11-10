@@ -1313,3 +1313,18 @@ than on unseen ones. τ = 4 softens them, and the short teacher schedule limits 
 as a limitation. **Softmax students** take z_S as log p_S (exact up to float32's smallest normal),
 so training, checkpoints and INT8 export keep the baseline's model unchanged (`src/losses/kd.py`).
 Validation scores plain CE, so `val_loss` is the NLL that 2.8 selects on. Invalidates: nothing.
+
+---
+
+## 2026-11-10 — Presentation demo: separate TFLite-only environment on native Windows (user)
+
+`demo/` has its own `pyproject.toml` and `uv.lock` and its own `demo/.venv`. The root `uv.lock` is
+unchanged, and nothing in `src/` imports the demo. Dependencies, one line each: **streamlit**, the web
+app; **ai-edge-litert**, the TFLite runtime with Windows wheels, so the demo needs neither
+TensorFlow nor WSL; **numpy**; **pillow**, for decoding, EXIF rotation and resizing; **pytest** (dev),
+the demo's tests. Every model is served as TFLite: INT8 students as exported, and FP32 models
+converted by `scripts/build_demo_assets.py`. The teacher is rebuilt in float32 first and checked
+against its Keras self. All displayed metrics are copied by the builder from `results/*.json` or
+computed from the evaluators' per-image predictions. The live path's PIL resize differs from the
+evaluated TF resize, and `demo/tests` bounds the gap on real images. Single seed, no spread, stated
+on every page. Invalidates: nothing.
