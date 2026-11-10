@@ -36,9 +36,10 @@ import numpy as np
 import tensorflow as tf
 import yaml
 
-from src import checkpoint, determinism
+from src import checkpoint, determinism, logit_cache
 from src.data import loader
 from src.data.augment import AugmentConfig
+from src.losses.kd import KDLoss, kd_accuracy
 from src.models.student import RESOLUTION, build_student
 
 REPO = Path(__file__).resolve().parents[1]
@@ -86,6 +87,16 @@ class TrainConfig:
         return cls(str(cfg["optimizer"]), int(cfg["batch_size"]), stages)
 
 
+@dataclass(frozen=True)
+class KDSetup:
+    """Softmax KD from one teacher's hashed logit cache (tasks 2.6, 2.7; ROADMAP §9.4)."""
+
+    teacher: Path
+    cache: Path
+    temperature: float
+    lambda_kd: float
+
+
 def epoch_plan(cfg: TrainConfig) -> list[tuple[int, float, bool]]:
     """``(epoch, learning rate, fresh optimizer?)`` for every epoch of the run."""
     plan: list[tuple[int, float, bool]] = []
@@ -130,9 +141,13 @@ def run_training(
     cell: str,
     head: str,
     splits: tuple[str, str],
+    kd: KDSetup | None = None,
 ) -> dict[str, Any]:
     """Train one student, or continue it from its latest checkpoint; write
-    ``{cell}_s{seed}_fp32.keras`` and its ``.history.json``."""
+    ``{cell}_s{seed}_fp32.keras`` and its ``.history.json``.
+
+    With ``kd``, training targets carry the teacher's cached logits and the loss is softmax KD;
+    validation still scores plain CE, so ``val_loss`` is the validation NLL."""
     train_split, val_split = splits
     determinism.require_active()
     train_records = loader.split_records(manifest, train_split)
@@ -151,6 +166,15 @@ def run_training(
         "git_commit": _git_sha(), "tf_version": tf.__version__, "config": config,
         "determinism": determinism.describe(),
     }  # fmt: skip
+    teacher_logits = None
+    if kd is not None:
+        teacher_logits = logit_cache.load(kd.cache, kd.teacher, train_records)
+        provenance["kd"] = {
+            "target": "softmax", "teacher": kd.teacher.name,
+            "teacher_sha256": logit_cache.sha256(kd.teacher), "cache": kd.cache.name,
+            "cache_sha256": logit_cache.sha256(kd.cache),
+            "temperature": kd.temperature, "lambda_kd": kd.lambda_kd,
+        }  # fmt: skip
     state_dir = out_dir / "checkpoints" / stem
     saved = checkpoint.latest(state_dir)
     epochs: list[dict[str, Any]] = []
@@ -175,13 +199,13 @@ def run_training(
         if fresh:
             model.compile(
                 optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
-                loss=keras.losses.SparseCategoricalCrossentropy(),
-                metrics=["accuracy"],
+                **_objective(kd),
             )
         shuffle_seed, augment_seed = epoch_seeds(seed, epoch)
         train_ds = loader.make_dataset(
             manifest, train_records, data_dir, RESOLUTION, cfg.batch_size,
             shuffle_seed=shuffle_seed, augment_config=augment, augment_seed=augment_seed,
+            teacher_logits=teacher_logits,
         )  # fmt: skip
         fit = model.fit(train_ds, epochs=1, verbose=0).history
         val = model.evaluate(val_ds, verbose=0, return_dict=True)
@@ -201,6 +225,34 @@ def run_training(
     return history
 
 
+def kd_from_cli(teacher: Path | None, schema: dict[str, Any]) -> KDSetup | None:
+    """``--teacher`` to a KD setup: τ and λ from the schema's ``kd`` section, the cache by name."""
+    if teacher is None:
+        return None
+    section = schema["kd"]
+    if not section.get("enabled", False):
+        raise ValueError("a teacher was given but kd.enabled is false in the schema")
+    return KDSetup(
+        teacher=teacher,
+        cache=REPO / "artifacts" / "logits" / f"{teacher.stem}.npz",
+        temperature=float(section["temperature"]),
+        lambda_kd=float(section["lambda_kd"]),
+    )
+
+
+def _objective(kd: KDSetup | None) -> dict[str, Any]:
+    """Loss and metrics for ``compile``: the baseline's CE, or softmax KD."""
+    if kd is None:
+        return {
+            "loss": keras.losses.SparseCategoricalCrossentropy(),
+            "metrics": ["accuracy"],
+        }
+    return {
+        "loss": KDLoss(temperature=kd.temperature, lambda_kd=kd.lambda_kd),
+        "metrics": [keras.metrics.MeanMetricWrapper(kd_accuracy, name="accuracy")],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI: train from the experiment schema against the locked manifest."""
     with SCHEMA.open(encoding="utf-8") as fh:
@@ -211,14 +263,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--head", default=str(schema["model"]["head"]))
     parser.add_argument("--out", type=Path, default=REPO / "artifacts")
     parser.add_argument("--data-dir", type=Path, default=loader.DATA_DIR)
+    parser.add_argument(
+        "--teacher", type=Path, default=None, help="KD from this teacher"
+    )
     args = parser.parse_args(argv)
+    kd = kd_from_cli(args.teacher, schema)
     manifest = loader.read_manifest()
     if manifest_sha256(manifest) != loader.locked_manifest_sha256():
         raise RuntimeError("canonical manifest hash differs from the locked file hash")
     splits = (str(schema["data"]["train_split"]), str(schema["data"]["val_split"]))
     run_training(
         TrainConfig.from_schema(), manifest, args.data_dir, args.out,
-        seed=args.seed, cell=args.cell, head=args.head, splits=splits,
+        seed=args.seed, cell=args.cell, head=args.head, splits=splits, kd=kd,
     )  # fmt: skip
     return 0
 

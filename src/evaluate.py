@@ -97,21 +97,25 @@ def _git_sha() -> str:
     ).stdout.strip()
 
 
-def _score_keras(artifact: Path, images: np.ndarray, labels: np.ndarray) -> dict[str, Any]:  # fmt: skip
+Scored = tuple[dict[str, Any], np.ndarray]
+
+
+def _score_keras(artifact: Path, images: np.ndarray, labels: np.ndarray) -> Scored:
     model = keras.saving.load_model(artifact)
     probs = model.predict(images, batch_size=PREDICT_BATCH, verbose=0)
-    return score_predictions(probs[:, PERSON], labels)
+    return score_predictions(probs[:, PERSON], labels), probs[:, PERSON]
 
 
-def _score_tflite(artifact: Path, images: np.ndarray, labels: np.ndarray) -> dict[str, Any]:  # fmt: skip
+def _score_tflite(artifact: Path, images: np.ndarray, labels: np.ndarray) -> Scored:
     flatbuffer = artifact.read_bytes()
     probs = export.run_int8(flatbuffer, images)
-    return score_predictions(
+    metrics = score_predictions(
         probs[:, PERSON],
         labels,
         size_kb=footprint.size_kb(flatbuffer),
         arena_kb=footprint.arena_bytes(flatbuffer) / 1000,
     )
+    return metrics, probs[:, PERSON]
 
 
 def _tflite_identity(artifact: Path, cell: str, seed: int) -> tuple[str, str]:
@@ -148,6 +152,7 @@ def evaluate_artifact(
         else _read_wake_vision(split, wv_manifest, data_dir)
     )
     score = _score_keras if artifact.suffix == ".keras" else _score_tflite
+    metrics, p_person = score(artifact, data.images, data.labels)
     raw = {
         "provenance": {
             "cell": cell, "seed": seed, "precision": identity[0], "rep": identity[1],
@@ -156,12 +161,16 @@ def evaluate_artifact(
             "timestamp": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         },
         "eval": {"split": split, "n": len(data.labels), "baseline": BASELINE},
-        "metrics": score(artifact, data.images, data.labels),
+        "metrics": metrics,
     }  # fmt: skip
     result = parse_result(raw)
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{artifact.stem}_{split}.json"
     path.write_text(json.dumps(result_to_dict(result), indent=2), "utf-8")
+    np.savez(  # per image, for the demo and AUC; named as src.evaluate_teacher names its own
+        artifact.parent / f"{artifact.stem}_{split}_predictions.npz",
+        p_person=np.asarray(p_person, np.float32), labels=data.labels,
+    )  # fmt: skip
     return path
 
 

@@ -172,11 +172,14 @@ def make_dataset(
     shuffle_seed: int | None = None,
     augment_config: AugmentConfig | None = None,
     augment_seed: int | None = None,
+    teacher_logits: np.ndarray | None = None,
 ) -> tf.data.Dataset:
     """Batches of ``(images float32 [B, r, r, 3], labels int32 [B])`` for ``records``.
 
     With ``augment_config`` (training split only), record ``i`` of the pass is augmented
     with the stateless seed ``(augment_seed, i)``; the label never reaches the augmentation.
+    With ``teacher_logits`` (``[N, 2]``, row ``i`` for record ``i``), each label becomes the
+    packed KD target ``float32 [label, z_T0, z_T1]`` (``src.losses.kd.pack_targets``).
     """
     if augment_config is not None:
         if records.split != TRAIN_SPLIT:
@@ -187,19 +190,28 @@ def make_dataset(
             raise ValueError("augment_config needs an augment_seed")
     _require_shards_unsealed(manifest, records)
     order = _order(records, shuffle_seed)
+    targets: np.ndarray = records.labels
+    target_spec = tf.TensorSpec([], tf.int32)
+    if teacher_logits is not None:
+        from src.losses.kd import pack_targets
 
-    def generate() -> Iterator[tuple[bytes, int]]:
+        if teacher_logits.shape != (records.labels.size, 2):
+            raise ValueError(
+                f"teacher logits of shape {teacher_logits.shape} for "
+                f"{records.labels.size} records"
+            )
+        targets = pack_targets(records.labels, teacher_logits)
+        target_spec = tf.TensorSpec([3], tf.float32)
+
+    def generate() -> Iterator[tuple[bytes, Any]]:
         for indices in order:
             images = _shard_images(manifest, data_dir, int(records.shard[indices[0]]))
             for i in indices:
-                yield images[int(records.row[i])], int(records.labels[i])
+                yield images[int(records.row[i])], targets[i]
 
     dataset = tf.data.Dataset.from_generator(
         generate,
-        output_signature=(
-            tf.TensorSpec([], tf.string),
-            tf.TensorSpec([], tf.int32),
-        ),
+        output_signature=(tf.TensorSpec([], tf.string), target_spec),
     )
     if augment_config is None:
         mapped = dataset.map(

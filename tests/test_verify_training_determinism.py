@@ -107,3 +107,27 @@ def test_only_a_failure_to_create_the_gpu_context_is_retried() -> None:
 
 def test_verdict_fails_when_the_control_produced_nothing() -> None:
     assert check.verdict(AGREE, control=None) == 1
+
+
+def test_synthetic_kd_cache_is_built_once_and_loads(tmp_path: Path) -> None:
+    """A resumed worker must find the same cache bytes, or provenance refuses the resume."""
+    from src import logit_cache
+    from src.data import loader
+    from tests.test_loader import TRAIN_0, _fixture
+    from tests.test_loader import _manifest as fixture_manifest
+
+    manifest = fixture_manifest(
+        _fixture(tmp_path / "data", {TRAIN_0: ([0, 9, 18], [0, 1, 0])})
+    )
+    records = loader.split_records(manifest, "wv_train_quality")
+    first = _load().synthetic_kd(tmp_path / "out", records)
+    digest = logit_cache.sha256(first.cache)
+    again = _load().synthetic_kd(tmp_path / "out", records)
+    assert again == first and logit_cache.sha256(again.cache) == digest
+    logits = logit_cache.load(first.cache, first.teacher, records)
+    assert logits.shape == (3, 2) and len({tuple(r) for r in logits.tolist()}) == 3
+
+
+def test_kd_is_a_head_suffix() -> None:
+    assert _load().split_head("softmax+kd") == ("softmax", True)
+    assert _load().split_head("softmax") == ("softmax", False)

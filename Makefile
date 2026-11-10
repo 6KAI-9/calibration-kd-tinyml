@@ -33,6 +33,7 @@ determinism:
 	$(ENV) python scripts/verify_determinism.py
 	$(ENV) python scripts/verify_pipeline_determinism.py
 	$(ENV) python scripts/verify_training_determinism.py
+	$(ENV) python scripts/verify_training_determinism.py --kd
 
 ## Gate 0. §14's command (manifest, sealing, op support) plus the rest of §15's Gate 0
 ## table: subgroup audit, split arithmetic, determinism.
@@ -85,6 +86,7 @@ ci:
 	$(ENV) python scripts/verify_determinism.py
 	$(ENV) python scripts/verify_pipeline_determinism.py
 	$(ENV) python scripts/verify_training_determinism.py
+	$(ENV) python scripts/verify_training_determinism.py --kd
 
 ## §12.7: no hand-typed metric in paper/ (no TF — safe during the dataset fetch).
 check-numbers:

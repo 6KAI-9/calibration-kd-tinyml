@@ -1325,3 +1325,32 @@ hour. A timing check with this exact config measured 435 img/s frozen,
 (about 55 min). It replaces the 16-epoch placeholder, which never ran. The earlier
 throughput figure was measured under the old op-determinism flags, which teachers no longer use. The paper's teachers rerun
 this recipe or record why not. Invalidates: nothing (no teacher has trained).
+
+## 2026-11-10 — Provisional KD settings and the single-view logit cache (user, for the presentation)
+
+**τ = 4, λ_kd = 0.5 are provisional, pre-sweep values** (the schema's `kd` section), used for the
+presentation's C1 and C3 students. Task 2.8 still sweeps τ ∈ {2, 4} × λ_kd ∈ {0.5, 0.7} on C1 by
+validation NLL, and any C1/C3 result reported in the paper uses the swept values or is rerun.
+**The logit cache is single-view:** logits are taken from the full unaugmented 224×224 image. The
+student trains on random resized crops (kept fraction U(0.9, 1.0)) and flips, so the KD target is
+for a slightly different view. The augmentation is mild, so this is accepted for now, and the
+mismatch is measured before 2.8. **The teacher's logits on its own training images** are sharper
+than on unseen ones. τ = 4 softens them, and the short teacher schedule limits memorisation. Recorded
+as a limitation. **Softmax students** take z_S as log p_S (exact up to float32's smallest normal),
+so training, checkpoints and INT8 export keep the baseline's model unchanged (`src/losses/kd.py`).
+Validation scores plain CE, so `val_loss` is the NLL that 2.8 selects on. Invalidates: nothing.
+
+---
+
+## 2026-11-10 — Presentation demo: separate TFLite-only environment on native Windows (user)
+
+`demo/` has its own `pyproject.toml` and `uv.lock` and its own `demo/.venv`. The root `uv.lock` is
+unchanged, and nothing in `src/` imports the demo. Dependencies, one line each: **streamlit**, the web
+app; **ai-edge-litert**, the TFLite runtime with Windows wheels, so the demo needs neither
+TensorFlow nor WSL; **numpy**; **pillow**, for decoding, EXIF rotation and resizing; **pytest** (dev),
+the demo's tests. Every model is served as TFLite: INT8 students as exported, and FP32 models
+converted by `scripts/build_demo_assets.py`. The teacher is rebuilt in float32 first and checked
+against its Keras self. All displayed metrics are copied by the builder from `results/*.json` or
+computed from the evaluators' per-image predictions. The live path's PIL resize differs from the
+evaluated TF resize, and `demo/tests` bounds the gap on real images. Single seed, no spread, stated
+on every page. Invalidates: nothing.

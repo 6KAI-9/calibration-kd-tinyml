@@ -13,7 +13,7 @@ configuration passes it before its first real run, as part of its task's accepta
 Exit code 0 if all runs agree and the control differs, 1 otherwise.
 
 Usage (inside WSL, from the repo root, after ``source scripts/env.sh``, no fetch running):
-    python scripts/verify_training_determinism.py [--head softmax] [--load]
+    python scripts/verify_training_determinism.py [--head softmax] [--kd] [--load]
 """
 
 from __future__ import annotations
@@ -89,6 +89,45 @@ def never_started(returncode: int, stderr: str) -> bool:
     return "cudaSetDevice" in stderr and "out of memory" in stderr
 
 
+def split_head(head: str) -> tuple[str, bool]:
+    """``softmax+kd`` names the KD configuration of the softmax head."""
+    base, _, suffix = head.partition("+")
+    return base, suffix == "kd"
+
+
+def synthetic_kd(out: Path, records: Any) -> Any:
+    """A seeded toy teacher's real logit cache for ``records``, built once per output directory.
+
+    Built on CPU from fixed inputs, so its logits are the same in every process; reused if present,
+    because a resumed run must see the same cache bytes its provenance recorded.
+    """
+    import keras
+    import numpy as np
+    import tensorflow as tf
+
+    from src import logit_cache, train
+
+    kd_dir = out / "kd"
+    teacher = kd_dir / "teacher_synthetic_s1_fp32.keras"
+    cache = kd_dir / "logits" / f"{teacher.stem}.npz"
+    setup = train.KDSetup(teacher=teacher, cache=cache, temperature=4.0, lambda_kd=0.5)
+    if cache.is_file():
+        return setup
+    n = records.labels.size
+    with tf.device("/CPU:0"):
+        keras.utils.set_random_seed(7)
+        x = keras.Input((8,))
+        model = keras.Model(
+            x, keras.layers.Softmax()(keras.layers.Dense(2, name="logits")(x))
+        )
+        kd_dir.mkdir(parents=True, exist_ok=True)
+        model.save(teacher)
+        inputs = np.random.default_rng(7).normal(size=(n, 8)).astype(np.float32)
+        ds = tf.data.Dataset.from_tensor_slices((inputs, records.labels)).batch(256)
+        logit_cache.build(model, ds, records, teacher, cache.parent)
+    return setup
+
+
 def worker(out: Path, seed: int, kill_at: int, head: str) -> None:
     """Train, dying hard before epoch ``kill_at``; print the digest of the finished run."""
     sys.path.insert(0, str(REPO))
@@ -109,11 +148,16 @@ def worker(out: Path, seed: int, kill_at: int, head: str) -> None:
     config = train.TrainConfig(
         "adam", BATCH_SIZE, (train.Stage(EPOCHS, LEARNING_RATE),)
     )
+    head, use_kd = split_head(head)
+    kd = (
+        synthetic_kd(out, loader.split_records(manifest, SPLITS[0])) if use_kd else None
+    )
+    cell = "c1" if use_kd else "baseline"
     history = train.run_training(
-        config, manifest, loader.DATA_DIR, out, seed=seed, cell="baseline", head=head,
-        splits=SPLITS,
+        config, manifest, loader.DATA_DIR, out, seed=seed, cell=cell, head=head,
+        splits=SPLITS, kd=kd,
     )  # fmt: skip
-    model = keras.saving.load_model(out / f"baseline_s{seed}_fp32.keras")
+    model = keras.saving.load_model(out / f"{cell}_s{seed}_fp32.keras")
     digest = hashlib.sha256()
     for array in model.get_weights():
         digest.update(array.tobytes())
@@ -228,7 +272,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--head", default="softmax")
     parser.add_argument("--load", action="store_true")
+    parser.add_argument(
+        "--kd", action="store_true", help="the KD configuration (task 2.7)"
+    )
     options = parser.parse_args(args)
+    if options.kd:
+        options.head = f"{options.head}+kd"
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         digests: dict[str, str | None] = {

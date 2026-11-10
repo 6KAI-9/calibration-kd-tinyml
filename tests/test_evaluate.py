@@ -199,3 +199,24 @@ def test_unknown_artifact_type_is_refused(tmp_path: Path) -> None:
             tmp_path / "model.onnx", cell="baseline", seed=1, manifest=manifest,
             archive=archive, out_dir=tmp_path,
         )  # fmt: skip
+
+
+@pytest.mark.parametrize("kind", ["fp32", "int8"])
+def test_per_image_predictions_are_saved_beside_the_artifact(
+    tmp_path: Path, kind: str
+) -> None:
+    """The demo and the AUC column read these; they must score to the results file."""
+    archive, manifest = _coco(tmp_path)
+    if kind == "fp32":
+        artifact = tmp_path / "baseline_s1_fp32.keras"
+        _brightness_model().save(artifact)
+    else:
+        artifact = _int8_artifact(tmp_path)
+    path = evaluate.evaluate_artifact(
+        artifact, cell="baseline", seed=1, manifest=manifest, archive=archive,
+        out_dir=tmp_path / "results",
+    )  # fmt: skip
+    saved = np.load(artifact.parent / f"{artifact.stem}_vww_test_predictions.npz")
+    assert saved["p_person"].shape == saved["labels"].shape == (4,)
+    accuracy = float(np.mean((saved["p_person"] > 0.5) == (saved["labels"] == 1)))
+    assert accuracy == pytest.approx(load_result(path).metrics.accuracy)
