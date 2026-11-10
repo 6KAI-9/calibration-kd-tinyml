@@ -30,11 +30,16 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
+from src.data.frames import (
+    DISTANCE,
+    distance_groups,
+    in_definition_mask,
+)
+
 OI_DIR = Path.home() / "data" / "openimages_val"
 COCO_ANNOTATIONS = Path.home() / "data" / "coco2014" / "annotations_trainval2014.zip"
 # Person, Man, Woman, Boy, Girl: Open Images' person family.
 OI_PERSON = {"/m/01g317", "/m/04yx4", "/m/03bt1vf", "/m/01bl7v", "/m/05r655"}
-DISTANCE = ("near", "medium_distance", "far")
 PERSON_FLOOR = 0.80  # §15 Gate 1, repeated only to state the recorded failure
 AREA_RULES = {"silicon_labs_bbox_2p5": 0.025, "wake_vision_bbox_5": 0.05}
 LABEL = "POST-HOC DIAGNOSTIC: not a gate input. Gate 1 stays FAILED on record."
@@ -55,27 +60,6 @@ def confusion(probs: np.ndarray, labels: np.ndarray) -> dict[str, Any]:
         "base_rate": base_rate, "mean_p": mean_p,
         "calibration_in_the_large": mean_p - base_rate,
     }  # fmt: skip
-
-
-def distance_groups(
-    tags: dict[str, np.ndarray], labels: np.ndarray
-) -> dict[str, np.ndarray]:
-    """Positives split by distance tag; ``untagged`` holds positives carrying none."""
-    stacked = np.stack([tags[name] == 1 for name in DISTANCE])
-    if (stacked.sum(axis=0) > 1).any():
-        raise ValueError("a record has more than one distance tag")
-    positive = labels == 1
-    if (stacked.any(axis=0) & ~positive).any():
-        raise ValueError("a distance tag on a negative")
-    groups = {name: stacked[i] for i, name in enumerate(DISTANCE)}
-    groups["untagged"] = positive & ~stacked.any(axis=0)
-    return groups
-
-
-def in_definition_mask(tags: dict[str, np.ndarray], labels: np.ndarray) -> np.ndarray:
-    """Negatives plus near and medium positives."""
-    groups = distance_groups(tags, labels)
-    return (labels == 0) | groups["near"] | groups["medium_distance"]
 
 
 def miss_table(
