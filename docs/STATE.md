@@ -40,7 +40,15 @@ training records; train/validation shards disjoint; no exact-duplicate images be
 either eval set. The gap also holds on VWW test, which no selection step ever read. Descriptively,
 Teacher B is underconfident and C3 is less overconfident than C1, consistent with softer KD targets.
 Still one seed: no claim until seeds 2–3. The user decides whether C3 is presented.
-**Next:** the user's decision on presenting C3; design discussion; re-record the walkthrough video.
+**Demo (2026-11-11):** Option B design from the Figma file "Person detection demo, style options"
+(midnight, electric cobalt, acid lime highlights; Geist bundled in `demo/static/fonts`), word pop-up
+headline, random hero image per load, in-page pill navigation (Overview, Dataset, Models, Try it),
+Try it takes one source at a time and its training check no longer boots WSL (`cfc2b8f`, `df136e3`).
+Walkthrough video re-recorded (`artifacts/demo/video/walkthrough.webm`); presentation brief at
+`artifacts/demo/brief.md` (generated from results, includes C3 and the audit). For the talk, open
+http://localhost:8501 in a normal browser: an automation-controlled window swallows file dialogs.
+**Next:** the user decides whether C3 is presented. After the presentation: 2.8 τ/λ sweep on C1 by
+validation NLL, seeds 2–3, the single-view cache mismatch, teachers on the paper recipe or an ADR.
 Paper work after the presentation: 2.8 sweep (τ/λ are provisional), seeds 2–3, the single-view cache
 mismatch measurement, rerun teachers on the paper recipe or record why not.
 Decided (DECISIONS.md 2026-11-02, Gate 2 entry): 2.1 closed, no subsampling within the frame; spikes
