@@ -300,3 +300,11 @@ def test_evidential_training_waits_for_the_edl_loss(
             TINY, manifest, data_dir, tmp_path, seed=1, cell="baseline", head="evidential",
             splits=("wv_train_quality", "wv_validation"),
         )  # fmt: skip
+
+
+def test_the_teacher_opt_out_cannot_reach_student_training(
+    frame: tuple[dict[str, Any], Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CKD_TEACHER_NO_DETERMINISM", "1")
+    with pytest.raises(RuntimeError, match="student training requires"):
+        _run(frame, tmp_path / "out")

@@ -107,3 +107,62 @@ def test_nothing_turns_op_determinism_back_on(path: str) -> None:
     """It serialises ``tf.data`` and disables XLA (DECISIONS.md 2026-11-01)."""
     call = "enable_op_" + "determinism("
     assert call not in (REPO / path).read_text("utf-8")
+
+
+def test_teacher_flag_opt_out() -> None:
+    """DECISIONS.md 2026-11-02: teachers train flag-free; the switch strips both flags."""
+    code = "import os, src; print(os.environ.get('TF_CUDNN_DETERMINISTIC', 'unset'), os.environ.get('XLA_FLAGS', 'unset'))"
+    result = _child(code, {determinism.OPT_OUT: "1"})
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["unset", "unset"]
+
+
+def test_the_opt_out_strips_what_env_sh_exported_and_keeps_other_xla_flags() -> None:
+    code = "import os, src; print(os.environ.get('TF_CUDNN_DETERMINISTIC', 'unset'), os.environ['XLA_FLAGS'])"
+    env = {
+        determinism.OPT_OUT: "1",
+        "TF_CUDNN_DETERMINISTIC": "1",
+        "XLA_FLAGS": f"--xla_gpu_autotune_level=0 {determinism.XLA_FLAG}",
+    }
+    result = _child(code, env)
+    assert result.stdout.split() == ["unset", "--xla_gpu_autotune_level=0"]
+
+
+def test_the_opt_out_is_too_late_once_tensorflow_is_imported() -> None:
+    code = "import sys; sys.modules['tensorflow'] = object(); import src"
+    env = {
+        determinism.OPT_OUT: "1",
+        "TF_CUDNN_DETERMINISTIC": "1",
+        "XLA_FLAGS": determinism.XLA_FLAG,
+    }
+    result = _child(code, env)
+    assert result.returncode != 0
+    assert "before tensorflow" in result.stderr
+
+
+def test_student_training_refuses_the_opt_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(determinism.OPT_OUT, "1")
+    with pytest.raises(RuntimeError, match="student training requires"):
+        determinism.require_active()
+
+
+def test_student_training_refuses_missing_flags(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(determinism.OPT_OUT, raising=False)
+    monkeypatch.delenv("TF_CUDNN_DETERMINISTIC", raising=False)
+    with pytest.raises(RuntimeError, match="student training requires"):
+        determinism.require_active()
+
+
+def test_teacher_training_refuses_to_run_with_the_flags_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(determinism.OPT_OUT, raising=False)
+    with pytest.raises(RuntimeError, match=determinism.OPT_OUT):
+        determinism.require_opted_out()
+
+
+def test_teacher_training_accepts_the_opt_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(determinism.OPT_OUT, "1")
+    determinism.require_opted_out()

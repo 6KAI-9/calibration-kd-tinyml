@@ -29,10 +29,19 @@ train:                           # P1 baseline recipe = MLPerf VWW reference tra
     - {epochs: 10, learning_rate: 5.0e-4}
     - {epochs: 20, learning_rate: 2.5e-4}
 teacher:
+  seeds: [1, 2, 3]                # paired with student seeds (DECISIONS.md 2026-11-02)
   checkpoint: artifacts/teacher_b.keras
   objective: focal                # ce | focal | label_smoothing
   focal_gamma: 2.0
   label_smoothing: 0.05
+  train:                          # DECISIONS.md: staged fine-tune from ImageNet weights
+    batch_size: 64                # physical; effective batch = 64 x 2 = 128 (§3)
+    accumulation_steps: 2
+    mixed_precision: true
+    stages:
+      - {epochs: 2, learning_rate: 1.0e-3, backbone_trainable: false}
+      - {epochs: 10, learning_rate: 1.0e-4, backbone_trainable: true}
+      - {epochs: 4, learning_rate: 1.0e-5, backbone_trainable: true}
 kd:
   enabled: true
   target: expected_probability     # §9.4 — feature_level is BANNED

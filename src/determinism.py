@@ -21,10 +21,57 @@ CUDNN = "TF_CUDNN_DETERMINISTIC"
 XLA = "XLA_FLAGS"
 XLA_FLAG = "--xla_gpu_deterministic_ops=true"
 _XLA_NAME = XLA_FLAG.split("=")[0]
+OPT_OUT = "CKD_TEACHER_NO_DETERMINISM"  # teachers only: DECISIONS.md 2026-11-02
+
+
+def opted_out() -> bool:
+    """True in a teacher process, which trains without the flags."""
+    return os.environ.get(OPT_OUT) == "1"
+
+
+def _strip() -> None:
+    """Remove both flags for a teacher process, keeping any other XLA flag."""
+    flags = os.environ.get(XLA, "").split()
+    kept = [f for f in flags if f.split("=")[0] != _XLA_NAME]
+    if len(kept) == len(flags) and CUDNN not in os.environ:
+        return
+    if "tensorflow" in sys.modules:
+        raise RuntimeError(
+            f"{OPT_OUT} must take effect before tensorflow is imported: import src first"
+        )
+    os.environ.pop(CUDNN, None)
+    if kept:
+        os.environ[XLA] = " ".join(kept)
+    else:
+        os.environ.pop(XLA, None)
+
+
+def require_active() -> None:
+    """Student training's guard: the teacher opt-out can never reach it."""
+    if (
+        opted_out()
+        or os.environ.get(CUDNN) != "1"
+        or XLA_FLAG not in os.environ.get(XLA, "").split()
+    ):
+        raise RuntimeError(
+            f"student training requires {CUDNN}=1 and {XLA_FLAG}, without {OPT_OUT}"
+        )
+
+
+def require_opted_out() -> None:
+    """Teacher training's guard: the flags stall ResNet-50 (docs/STATE.md)."""
+    if not opted_out():
+        raise RuntimeError(f"teacher training runs with {OPT_OUT}=1")
 
 
 def apply() -> None:
-    """Set both flags, or raise if something contradicts them or it is too late to set them."""
+    """Set both flags, or raise if something contradicts them or it is too late to set them.
+
+    A teacher process (``CKD_TEACHER_NO_DETERMINISM=1``) has them removed instead.
+    """
+    if opted_out():
+        _strip()
+        return
     flags = os.environ.get(XLA, "").split()
     contrary = [f for f in flags if f.split("=")[0] == _XLA_NAME and f != XLA_FLAG]
     if contrary:

@@ -134,6 +134,7 @@ def run_training(
     """Train one student, or continue it from its latest checkpoint; write
     ``{cell}_s{seed}_fp32.keras`` and its ``.history.json``."""
     train_split, val_split = splits
+    determinism.require_active()
     train_records = loader.split_records(manifest, train_split)
     val_records = loader.split_records(manifest, val_split)
     if head != "softmax":
