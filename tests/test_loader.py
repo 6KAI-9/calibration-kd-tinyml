@@ -329,3 +329,53 @@ def test_src_data_never_globs_a_directory() -> None:
         if module.suffix == ".py":
             text = module.read_text(encoding="utf-8")
             assert "glob(" not in text and "listdir(" not in text, module.name
+
+
+# --- teacher logits for KD (task 2.6/2.7) ---
+
+
+def _kd_pairs(
+    fixture: tuple[Path, str], seed: int | None, augment: bool
+) -> list[tuple[float, list[float]]]:
+    """(pixel value seen, packed target) per record; record i's logits are (v_i, -v_i)."""
+    from src.data.augment import AugmentConfig
+
+    manifest = _manifest(fixture)
+    records = loader.split_records(manifest, "wv_train_quality")
+    values = np.array([0, 51, 102, 153, 204, 255, 25, 75], np.float32)
+    logits = np.stack([values, -values], axis=1)
+    ds = loader.make_dataset(
+        manifest, records, fixture[0].parent, 96, batch_size=3, shuffle_seed=seed,
+        augment_config=AugmentConfig.from_schema() if augment else None,
+        augment_seed=5 if augment else None, teacher_logits=logits,
+    )  # fmt: skip
+    return [
+        (float((x[48, 48, 0] + 1.0) * 127.5), y.tolist())
+        for xs, ys in ds
+        for x, y in zip(xs.numpy(), ys.numpy(), strict=True)
+    ]
+
+
+@pytest.mark.parametrize("augment", [False, True])
+def test_teacher_logits_travel_with_their_record(
+    clean: tuple[Path, str], augment: bool
+) -> None:
+    pairs = _kd_pairs(clean, seed=3, augment=augment)
+    labels = {0: 0, 51: 1, 102: 0, 153: 1, 204: 1, 255: 0, 25: 1, 75: 0}
+    assert len(pairs) == 8
+    for pixel, (label, z0, z1) in pairs:
+        assert pixel == pytest.approx(
+            z0, abs=0.01
+        )  # constant image: crop keeps the value
+        assert z1 == -z0
+        assert label == labels[round(z0)]
+
+
+def test_teacher_logits_must_cover_every_record(clean: tuple[Path, str]) -> None:
+    manifest = _manifest(clean)
+    records = loader.split_records(manifest, "wv_train_quality")
+    with pytest.raises(ValueError, match="teacher logits"):
+        loader.make_dataset(
+            manifest, records, clean[0].parent, 96, batch_size=3,
+            teacher_logits=np.zeros((7, 2), np.float32),
+        )  # fmt: skip
