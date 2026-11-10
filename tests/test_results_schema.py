@@ -155,3 +155,10 @@ def test_int8_requires_a_rep_dataset() -> None:
 )
 def test_known_eval_splits_accepted(split: str) -> None:
     assert parse_result(make_result(split=split)).eval.split == split
+
+
+def test_teacher_results_are_outside_the_grid_but_valid() -> None:
+    result = parse_result(
+        make_result(cell="teacher_a", precision="fp32", rep=None, split="vww_test")
+    )
+    assert result.provenance.cell == "teacher_a"

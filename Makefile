@@ -7,9 +7,11 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eo pipefail -c
 ENV := source scripts/env.sh &&
 
-.PHONY: setup manifest audit-subgroups determinism p0 p1-gate ci metrics check-numbers train-baseline
+.PHONY: setup manifest audit-subgroups determinism p0 p1-gate ci metrics check-numbers train-baseline train-teacher eval-teacher
 
 BASELINE_LOG := artifacts/baseline_s1_fp32.log
+TEACHER_LOG := artifacts/teacher_a_s1_fp32.log
+TEACHER_ENV := CKD_TEACHER_NO_DETERMINISM=1
 
 ## Install the locked environment.
 setup:
@@ -48,6 +50,21 @@ train-baseline:
 	@echo "log: $(BASELINE_LOG)"
 	@echo "watch it with: tail -f $(BASELINE_LOG)"
 
+## Task 2.3: start Teacher A seed 1 under nohup, without the determinism flags (DECISIONS.md
+## 2026-11-02). Run it again to resume. It refuses a second copy and uncommitted training code.
+train-teacher:
+	@if pgrep -f '[s]rc.train_teacher --cell teacher_a' > /dev/null; then echo "already running; log: $(TEACHER_LOG)"; exit 1; fi
+	@if [ -n "$$(git status --porcelain -- src configs pyproject.toml uv.lock)" ]; then echo "commit the training code first"; exit 1; fi
+	@source scripts/env.sh; $(TEACHER_ENV) nohup python -u -m src.train_teacher --cell teacher_a --objective ce --seed 1 < /dev/null >> $(TEACHER_LOG) 2>&1 & echo "started, pid $$!"; sleep 30; kill -0 $$! 2> /dev/null || { echo "it died at startup; log: $(TEACHER_LOG)"; exit 1; }
+	@echo "log: $(TEACHER_LOG)"
+	@echo "watch it with: tail -f $(TEACHER_LOG)"
+
+## Score the selected Teacher A like the baseline; wv_test stays sealed.
+eval-teacher:
+	$(ENV) $(TEACHER_ENV) python -m src.evaluate_teacher artifacts/teacher_a_s1_fp32.keras --cell teacher_a --seed 1
+	$(ENV) $(TEACHER_ENV) python -m src.evaluate_teacher artifacts/teacher_a_s1_fp32.keras --cell teacher_a --seed 1 --split wv_validation
+	$(ENV) python scripts/teacher_report.py
+
 ## Gate 1 (§15): the footprint and evaluator tests, then the decision from results files.
 p1-gate:
 	$(ENV) python -m pytest -q tests/test_model_size.py tests/test_quant_export.py \
@@ -60,7 +77,8 @@ ci:
 	$(ENV) ruff check src scripts tests
 	$(ENV) ruff format --check src scripts tests
 	$(ENV) mypy --strict src/metrics src/losses
-	$(ENV) python -m pytest -q --cov=src
+	$(ENV) python -m pytest -q --cov=src -m "not heavy"
+	$(ENV) python -m pytest -q -m heavy
 	$(ENV) python -m pytest -q tests/test_metrics_*.py \
 		--cov=src/metrics --cov-branch --cov-report=term-missing --cov-fail-under=100
 	$(ENV) python scripts/check_unsourced_numbers.py
