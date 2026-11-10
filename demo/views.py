@@ -31,6 +31,11 @@ def _classifiers() -> dict[str, core.Classifier]:
     return {s["key"]: core.Classifier(s) for s in core.load_registry()}
 
 
+@st.cache_data
+def _thumb(file: str) -> Any:
+    return core.crop_4x3((core.assets_dir() / file).read_bytes())
+
+
 def _registry() -> list[dict[str, Any]]:
     return core.load_registry()
 
@@ -120,6 +125,13 @@ def dataset() -> None:
     if not keys:
         st.info("Pick at least one model.")
         return
+    st.markdown(
+        " ".join(
+            f'<span class="chip"><span style="color:{COLORS[k]}">●</span> {labels[k]}</span>'
+            for k in keys
+        ),
+        unsafe_allow_html=True,
+    )
     shown = core.filter_items(items, split, choice, keys)
     pages = max(1, (len(shown) + PAGE - 1) // PAGE)
     page = st.number_input(f"Page (of {pages}) · {len(shown)} images", 1, pages, 1)
@@ -127,9 +139,7 @@ def dataset() -> None:
         columns = st.columns(4)
         for column, item in zip(columns, shown[(page - 1) * PAGE + start :][:4]):
             truth = "person" if item["label"] == 1 else "no person"
-            column.image(
-                str(core.assets_dir() / item["file"]), use_container_width=True
-            )
+            column.image(_thumb(item["file"]), use_container_width=True)
             chips = "".join(
                 f'<span class="chip {"ok" if core.is_person(item["p"][k]) == (item["label"] == 1) else "bad"}">'
                 f'<span style="color:{COLORS[k]}">●</span> {item["p"][k]:.2f}</span>'
@@ -242,7 +252,12 @@ def _recall(
         alt.Chart(alt.Data(values=data))
         .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3)
         .encode(
-            x=alt.X("size:N", sort=order, title="largest person, share of image"),
+            x=alt.X(
+                "size:N",
+                sort=order,
+                title="largest person, share of image",
+                axis=alt.Axis(labelAngle=0),
+            ),  # fmt: skip
             xOffset=alt.XOffset("model:N", sort=[labels[k] for k in keys]),
             y=alt.Y("recall:Q", scale=alt.Scale(domain=[0, 1]), title="recall"),
             color=alt.Color(

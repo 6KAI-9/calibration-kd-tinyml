@@ -122,3 +122,11 @@ def test_assets_dir_can_be_overridden(
 ) -> None:
     monkeypatch.setenv("CKD_DEMO_ASSETS", str(tmp_path))
     assert core.assets_dir() == tmp_path
+
+
+@pytest.mark.parametrize("size", [(64, 40), (40, 64), (80, 60)])
+def test_thumbnails_are_centre_cropped_to_four_by_three(size: tuple[int, int]) -> None:
+    image = core.crop_4x3(_jpeg((10, 200, 30), size))
+    height, width = image.shape[:2]
+    assert abs(width / height - 4 / 3) < 0.05
+    assert image.shape[2] == 3
