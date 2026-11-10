@@ -58,6 +58,20 @@ def preprocess(data: bytes, resolution: int) -> np.ndarray:
     return np.clip(x, -1.0, 1.0)
 
 
+def crop_4x3(data: bytes) -> np.ndarray:
+    """Encoded image → centre crop at 4:3, ``uint8 [H, W, 3]``, so a grid's rows line up."""
+    with Image.open(io.BytesIO(data)) as image:
+        rgb = ImageOps.exif_transpose(image).convert("RGB")
+    width, height = rgb.size
+    if width * 3 > height * 4:  # too wide: trim the sides
+        new = round(height * 4 / 3)
+        box = ((width - new) // 2, 0, (width - new) // 2 + new, height)
+    else:  # too tall: trim top and bottom
+        new = round(width * 3 / 4)
+        box = (0, (height - new) // 2, width, (height - new) // 2 + new)
+    return np.asarray(rgb.crop(box))
+
+
 def parity_images(ref: Any) -> list[bytes]:
     """The encoded images stored flat in ``parity.npz``."""
     flat, offsets = ref["raw_bytes"], ref["raw_offsets"]
