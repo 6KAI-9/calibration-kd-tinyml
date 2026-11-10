@@ -27,13 +27,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import keras
 import numpy as np
 import tensorflow as tf
 
 from src.data import loader, vww
 from src.data.sealing import is_sealed
 from src.metrics.report import score_predictions
+from src.models.io import load_for_inference
 from src.models.student import RESOLUTION
 from src.quant import export, footprint
 from src.results import parse_result, result_to_dict
@@ -101,7 +101,7 @@ Scored = tuple[dict[str, Any], np.ndarray]
 
 
 def _score_keras(artifact: Path, images: np.ndarray, labels: np.ndarray) -> Scored:
-    model = keras.saving.load_model(artifact)
+    model = load_for_inference(artifact)
     probs = model.predict(images, batch_size=PREDICT_BATCH, verbose=0)
     return score_predictions(probs[:, PERSON], labels), probs[:, PERSON]
 

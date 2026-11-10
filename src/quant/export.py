@@ -26,6 +26,7 @@ import tensorflow as tf
 import yaml
 
 from src.data import loader
+from src.models.io import load_for_inference
 from src.quant import rep_dataset
 
 REPO = Path(__file__).resolve().parents[2]
@@ -135,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     images = rep_dataset.rep_images(
         manifest, records, positions, args.data_dir, int(schema["data"]["student_res"])
     )
-    model = keras.saving.load_model(args.checkpoint)
+    model = load_for_inference(args.checkpoint)
     path = write_artifact(
         convert_int8(model, images), args.out, cell=args.cell, seed=args.seed,
         precision=args.precision, rep="cleanrep", rep_positions=positions,

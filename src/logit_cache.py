@@ -24,6 +24,8 @@ from typing import Any
 
 import numpy as np
 
+from src.models.io import load_for_inference
+
 REPO = Path(__file__).resolve().parents[1]
 CACHE_DIR = REPO / "artifacts" / "logits"
 SPOT_CHECK = 100
@@ -107,7 +109,6 @@ def spot_check(
 def _real_check(
     teacher: Path, cache: Path
 ) -> float:  # pragma: no cover - needs real shards
-    import keras
 
     from src.data import loader
     from src.data.loader import Records
@@ -124,7 +125,7 @@ def _real_check(
     )
     ds = loader.make_dataset(manifest, subset, loader.DATA_DIR, teachers.RESOLUTION, 1)
     images = np.concatenate([x.numpy() for x, _ in ds])
-    model = keras.saving.load_model(teacher)
+    model = load_for_inference(teacher)
     return spot_check(model, cached[index], images, np.arange(SPOT_CHECK))
 
 
@@ -141,7 +142,6 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs real
         worst = _real_check(args.teacher, cache)
         print(f"spot check, {SPOT_CHECK} records: max |cached - live| = {worst:.6f}")
         return 0 if worst <= SPOT_TOLERANCE else 1
-    import keras
 
     from src.data import loader
     from src.models import teachers
@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs real
     ds = loader.make_dataset(
         manifest, records, loader.DATA_DIR, teachers.RESOLUTION, args.batch_size
     )
-    model = keras.saving.load_model(args.teacher)
+    model = load_for_inference(args.teacher)
     print(f"cache: {build(model, ds, records, args.teacher, CACHE_DIR)}", flush=True)
     return 0
 

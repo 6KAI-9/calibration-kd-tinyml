@@ -19,7 +19,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import keras
 import numpy as np
 import tensorflow as tf
 
@@ -28,6 +27,7 @@ from src.data.sealing import is_sealed
 from src.evaluate import BASELINE, PERSON, PREDICT_BATCH, VWW_SPLIT, _git_sha
 from src.metrics.report import score_predictions
 from src.models import teachers  # noqa: F401  (registers the teacher's input layer)
+from src.models.io import load_for_inference
 from src.models.teachers import RESOLUTION
 from src.results import parse_result, result_to_dict
 from src.train import manifest_sha256
@@ -80,7 +80,7 @@ def evaluate(
         if split == VWW_SPLIT
         else _wake_vision_stream(split, wv_manifest, data_dir)
     )
-    model = keras.saving.load_model(artifact)
+    model = load_for_inference(artifact)
     probabilities, labels = [], []
     for images, batch_labels in stream:
         probabilities.append(np.asarray(model(images, training=False))[:, PERSON])
