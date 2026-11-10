@@ -1297,3 +1297,31 @@ presentation assets are done.
 it, and the table is amended when P2 starts.
 
 Invalidates: nothing (no selection has run).
+
+---
+
+## 2026-11-10 — Gate 2 ECE-gap floor measured (convention, §17; flagged for the user)
+
+Measured before any teacher ECE was read, on the seed-1 baseline student only, by
+`scripts/ece_noise_floor.py` at `4c0c75c` (`results/diagnostics/gate2_ece_noise_floor.json`):
+top-label adaptive-15 ECE resampled 2000 times over the N = 16998 in-definition frame
+(bootstrap seed 0) gives sd 0.00222, so **Gate 2's absolute ECE-gap floor is
+0.0062** (`1.96 * sqrt(2) * bootstrap_sd`: the 95% noise of a gap between two independent estimates;
+teachers scored on the same images share noise, so this errs conservative). A student's ECE noise
+stands in for a teacher's; if a teacher's own bootstrap sd is larger, Gate 2 uses the larger. This is
+the entry item 2 of the 2026-11-02 Gate 2 entry required. Invalidates: nothing.
+
+---
+
+## 2026-11-10 — Teacher fine-tune recipe and the one-hour demo schedule (convention, §17; user-sized)
+
+**Recipe** (§5 fixes only ResNet-50, ImageNet-pretrained, 224×224): physical batch 64 with 2-step
+gradient accumulation (effective 128, §3), mixed float16 with a float32 output, BatchNorm in
+inference mode throughout, a frozen-backbone head warm-up, then the backbone released, with a fresh
+Adam at each stage, and online best-accuracy selection on the in-definition frame. **Schedule, provisional, sized for the
+presentation:** 1 frozen epoch at 1e-3, 8 at 1e-4, 1 at 1e-5 (10 epochs). The user asked for about one
+hour. A timing check with this exact config measured 435 img/s frozen,
+360 img/s unfrozen and 833 img/s validation
+(about 55 min). It replaces the 16-epoch placeholder, which never ran. The earlier
+throughput figure was measured under the old op-determinism flags, which teachers no longer use. The paper's teachers rerun
+this recipe or record why not. Invalidates: nothing (no teacher has trained).
