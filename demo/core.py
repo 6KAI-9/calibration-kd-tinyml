@@ -146,17 +146,38 @@ def filter_items(
     return [i for i in items if i["split"] == split and tests[choice](i)]
 
 
+UPLOAD_TYPES = ("jpg", "jpeg", "png", "webp", "bmp", "gif")
+
+
+def wsl_vm_running(tasklist_csv: str) -> bool:
+    """Whether Windows' task list shows the WSL virtual machine (``vmmemWSL`` or ``vmmem``)."""
+    return any(
+        line.split(",")[0].strip('"').lower() in {"vmmemwsl", "vmmem"}
+        for line in tasklist_csv.splitlines()
+    )
+
+
 def training_active() -> bool:
-    """True if a training process runs in WSL (or here, on Linux). Never raises."""
+    """True if a training process runs in WSL (or here, on Linux). Never raises.
+
+    On Windows it asks WSL only when the WSL VM is already up: calling ``wsl.exe`` on a stopped
+    VM would boot it (seconds, and gigabytes of RAM) on every rerun of the page.
+    """
     try:
         if sys.platform == "win32":
             wsl = shutil.which("wsl.exe")
             if wsl is None:
                 return False
+            tasks = subprocess.run(
+                ["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                timeout=3, check=False,
+            )  # fmt: skip
+            if not wsl_vm_running(tasks.stdout):
+                return False
             command = [wsl, "-e", "pgrep", "-f", TRAINING]
         else:
             command = ["pgrep", "-f", TRAINING]
-        done = subprocess.run(command, capture_output=True, timeout=5, check=False)
+        done = subprocess.run(command, capture_output=True, timeout=3, check=False)
         return done.returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False

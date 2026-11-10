@@ -1,21 +1,22 @@
 [theme]
 base = "dark"
-primaryColor = "#f2b33d"
-backgroundColor = "#0d1726"
-secondaryBackgroundColor = "#16263d"
-textColor = "#edf2f8"
-# Archivo is bundled in demo/static/fonts (served at app/static/...); see demo/theme.py.
-font = "Archivo, 'Segoe UI', sans-serif"
-headingFont = "Archivo, 'Segoe UI', sans-serif"
+primaryColor = "#2e5bff"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#181818"
+textColor = "#f5f5f5"
+borderColor = "#313131"
+# Geist is bundled in demo/static/fonts (served at app/static/...); see demo/theme.py.
+font = "Geist, 'Segoe UI', sans-serif"
+headingFont = "Geist, 'Segoe UI', sans-serif"
 
 [[theme.fontFaces]]
-family = "Archivo"
-url = "app/static/fonts/archivo-latin.woff2"
+family = "Geist"
+url = "app/static/fonts/geist-latin.woff2"
 weight = "100 900"
 
 [[theme.fontFaces]]
-family = "Archivo"
-url = "app/static/fonts/archivo-latin-ext.woff2"
+family = "Geist"
+url = "app/static/fonts/geist-latin-ext.woff2"
 weight = "100 900"
 
 [server]

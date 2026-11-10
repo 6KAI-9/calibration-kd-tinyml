@@ -19,7 +19,7 @@ PAGE = 24
 def _chart(chart: Any) -> None:
     st.altair_chart(
         chart.configure(**theme.altair_theme()["config"]),
-        use_container_width=True,
+        width="stretch",
         theme=None,
     )
 
@@ -52,6 +52,18 @@ def _color_scale(keys: list[str], labels: dict[str, str]) -> alt.Scale:
     return alt.Scale(domain=[labels[k] for k in keys], range=[COLORS[k] for k in keys])
 
 
+@st.cache_data(ttl=30, show_spinner=False)
+def _training_active() -> bool:
+    return core.training_active()
+
+
+def _run(spec: dict[str, Any], inputs: dict[int, Any]) -> tuple[float, float]:
+    model = _classifiers()[spec["key"]]
+    start = time.perf_counter()
+    p = model.p_person(inputs[spec["resolution"]])
+    return p, (time.perf_counter() - start) * 1000.0
+
+
 def try_it() -> None:
     """Upload or snap a photo; every model's p(person), latency and size."""
     st.title("Try it")
@@ -60,17 +72,18 @@ def try_it() -> None:
         "the deployable ones; the ResNet-50 teacher is the accurate reference, not the "
         "on-device model."
     )
-    if core.training_active():
+    if _training_active():
         st.warning(
             "A training run is active, so live inference is paused to protect it."
         )
         return
-    upload, camera = st.tabs(["Upload a photo", "Webcam snapshot"])
-    with upload:
-        file = st.file_uploader("Image", type=["jpg", "jpeg", "png", "webp", "bmp"])
-    with camera:
-        snap = st.camera_input("Take a snapshot")
-    source = snap or file
+    # One source at a time: with both widgets live, an old webcam snapshot silently won over
+    # every later upload, and the camera started as soon as the page opened.
+    mode = st.radio("Source", ["Upload a photo", "Webcam snapshot"], horizontal=True)
+    if mode == "Upload a photo":
+        source = st.file_uploader("Image", type=list(core.UPLOAD_TYPES))
+    else:
+        source = st.camera_input("Take a snapshot")
     if source is None:
         st.info("Upload a photo or take a webcam snapshot to see what each model says.")
         return
@@ -81,14 +94,12 @@ def try_it() -> None:
         st.error(str(error))
         return
     left, right = st.columns([2, 3], gap="large")
-    left.image(data, use_container_width=True)
+    left.image(data, width="stretch")
     rows = _rows()
     blocks = []
-    for spec in _registry():
-        model = _classifiers()[spec["key"]]
-        start = time.perf_counter()
-        p = model.p_person(inputs[spec["resolution"]])
-        ms = (time.perf_counter() - start) * 1000.0
+    with st.spinner("Running every model on this image"):
+        results = [(spec, _run(spec, inputs)) for spec in _registry()]
+    for spec, (p, ms) in results:
         row = rows.get(spec["key"], {})
         size = f"{row['size_kb']:,.0f} KB" if row else "size unknown"
         meta = f"{spec['arch']}, {size}, {ms:.1f} ms on this image"
@@ -133,7 +144,7 @@ def dataset() -> None:
         columns = st.columns(4)
         for column, item in zip(columns, shown[(page - 1) * PAGE + start :][:4]):
             truth = "person" if item["label"] == 1 else "no person"
-            column.image(_thumb(item["file"]), use_container_width=True)
+            column.image(_thumb(item["file"]), width="stretch")
             chips = "".join(
                 f'<span class="chip {"ok" if core.is_person(item["p"][k]) == (item["label"] == 1) else "bad"}">'
                 f'<span style="color:{COLORS[k]}">●</span> {item["p"][k]:.2f}</span>'
@@ -164,9 +175,7 @@ def models() -> None:
             else " (run `demo.bench` to measure)."
         )
     )
-    st.dataframe(
-        [_flat(r, latency) for r in rows], hide_index=True, use_container_width=True
-    )
+    st.dataframe([_flat(r, latency) for r in rows], hide_index=True, width="stretch")
     st.caption(
         "ResNet-50 rows are the accurate reference, not the on-device model. INT8 sizes are "
         "the deployed flatbuffers. Gate 1's FP32 VWW floor failed on record for the baseline "

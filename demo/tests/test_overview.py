@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import random
+
 from demo import overview
 
 
@@ -12,22 +14,62 @@ def _item(
             "label": label, "p": {"teacher_a": ref, "c1_int8": dep}}  # fmt: skip
 
 
-def test_hero_item_is_the_person_both_find_with_the_widest_confidence_gap() -> None:
-    items = [
-        _item(1, 1, 0.99, 0.60),  # gap 0.39, both right
-        _item(2, 1, 0.95, 0.20),  # gap 0.75 but the student misses: not a fair lead
-        _item(3, 0, 0.10, 0.90),  # no person
-        _item(4, 1, 0.97, 0.52),  # gap 0.45, both right -> chosen
-        _item(5, 1, 0.99, 0.51, split="wv_validation"),  # other split
-    ]
-    assert overview.hero_item(items, "teacher_a", "c1_int8")["index"] == 4
+FAIR = [
+    _item(1, 1, 0.99, 0.60),  # both find the person
+    _item(2, 1, 0.95, 0.20),  # the student misses: not a fair lead
+    _item(3, 0, 0.10, 0.90),  # no person
+    _item(4, 1, 0.97, 0.52),  # both find the person
+    _item(5, 1, 0.99, 0.51, split="wv_validation"),  # both find the person
+]
 
 
-def test_hero_item_breaks_ties_by_the_lower_index_and_handles_no_candidate() -> None:
-    tie = [_item(9, 1, 0.9, 0.6), _item(7, 1, 0.9, 0.6)]
-    assert overview.hero_item(tie, "teacher_a", "c1_int8")["index"] == 7
-    assert overview.hero_item([_item(1, 0, 0.1, 0.1)], "teacher_a", "c1_int8") is None
-    assert overview.hero_item([_item(1, 1, 0.9, 0.9)], "teacher_a", "missing") is None
+def test_hero_item_is_always_a_person_both_models_find() -> None:
+    for seed in range(50):
+        item = overview.hero_item(FAIR, "teacher_a", "c1_int8", random.Random(seed))
+        assert item["index"] in {1, 4, 5}
+
+
+def test_hero_item_changes_between_page_loads() -> None:
+    picks = {
+        overview.hero_item(FAIR, "teacher_a", "c1_int8", random.Random(s))["index"]
+        for s in range(50)
+    }
+    assert picks == {1, 4, 5}
+
+
+def test_hero_item_is_none_without_a_fair_candidate() -> None:
+    rng = random.Random(0)
+    assert (
+        overview.hero_item([_item(1, 0, 0.1, 0.1)], "teacher_a", "c1_int8", rng) is None
+    )
+    assert (
+        overview.hero_item([_item(1, 1, 0.9, 0.9)], "teacher_a", "missing", rng) is None
+    )
+
+
+def test_words_pop_up_one_after_another_and_escape_html() -> None:
+    html = overview.words("Is <someone> there", start_ms=100, step_ms=60)
+    assert html.count('class="w"') == 3
+    assert "&lt;someone&gt;" in html and "<someone>" not in html
+    assert html.index("--d:100ms") < html.index("--d:160ms") < html.index("--d:220ms")
+
+
+def test_heading_words_step_from_white_to_grey_across_each_line() -> None:
+    html = overview.words("one two three\nfour five", colors=("#ffffff", "#9b9b9b"))
+    assert html.count("color:#ffffff") == 2  # first word of each line
+    assert html.count("color:#9b9b9b") == 2  # last word of each line
+    assert "color:#cdcdcd" in html  # the middle word of the first line
+
+
+def test_words_keep_line_breaks() -> None:
+    assert "<br>" in overview.words("Is someone there\nAnd how sure")
+
+
+def test_navigation_puts_try_it_last() -> None:
+    from demo import nav
+
+    assert nav.ORDER[0] == "overview" and nav.ORDER[-1] == "try"
+    assert sorted(nav.ORDER) == ["dataset", "models", "overview", "try"]
 
 
 def test_footprint_reads_sizes_from_the_table_and_computes_the_shrink() -> None:

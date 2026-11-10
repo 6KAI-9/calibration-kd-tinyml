@@ -130,3 +130,15 @@ def test_thumbnails_are_centre_cropped_to_four_by_three(size: tuple[int, int]) -
     height, width = image.shape[:2]
     assert abs(width / height - 4 / 3) < 0.05
     assert image.shape[2] == 3
+
+
+def test_wsl_vm_detection_reads_the_windows_task_list() -> None:
+    """The check must not boot WSL (8 GB) just to ask whether training runs."""
+    running = '"Image Name","PID"\n"vmmemWSL","4412"\n'
+    stopped = "INFO: No tasks are running which match the specified criteria.\n"
+    assert core.wsl_vm_running(running) is True
+    assert core.wsl_vm_running(stopped) is False
+
+
+def test_uploads_accept_the_formats_phones_and_browsers_produce() -> None:
+    assert {"jpg", "jpeg", "png", "webp", "bmp", "gif"} <= set(core.UPLOAD_TYPES)
