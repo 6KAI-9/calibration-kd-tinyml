@@ -70,6 +70,14 @@ def words(
     return "".join(out)
 
 
+def seed_line(rows: list[dict[str, Any]]) -> str:
+    """The hero's honesty line, from how many seeds the model table covers."""
+    most = max(int(r.get("seeds", 1)) for r in rows)
+    if most <= 1:
+        return "Single training seed per model"
+    return f"Up to {most} training seeds per model, ranges on the Models page"
+
+
 def footprint(
     rows: list[dict[str, Any]], teacher: str, student: str, deployed: str
 ) -> list[dict[str, Any]]:
@@ -150,7 +158,7 @@ def page() -> None:
         f'<p class="sub">{words(sub, 450, 18)}</p>'
         '<div class="actions"><a class="btn primary" href="try" target="_self">Try it on a photo</a>'
         '<a class="btn secondary" href="models" target="_self">See the results</a></div>'
-        '<p class="proof">Single training seed per model. The Wake Vision test split stays sealed</p>'
+        f'<p class="proof">{seed_line(rows)}. The Wake Vision test split stays sealed</p>'
         + (_browser(root, item, sizes) if item is not None else "")
         + "</section>",
         unsafe_allow_html=True,

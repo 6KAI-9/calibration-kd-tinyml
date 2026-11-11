@@ -201,6 +201,14 @@ def models() -> None:
         _chart(_recall(rows, keys, labels))
 
 
+def _range(split: dict[str, Any], key: str) -> str:
+    spread = split.get("spread")
+    if not spread or len(spread["seeds"]) < 2:
+        return "one seed"
+    lo, hi = spread[key]
+    return f"{lo:.4f} to {hi:.4f}"
+
+
 def _flat(row: dict[str, Any], latency: dict[str, Any] | None) -> dict[str, Any]:
     v, w = row["vww_test"], row["wv_validation"]
     return {
@@ -216,6 +224,8 @@ def _flat(row: dict[str, Any], latency: dict[str, Any] | None) -> dict[str, Any]
         "Latency ms": round(latency["ms"][row["key"]], 2)
         if latency and row["key"] in latency["ms"] else None,
         "Seeds": row["seeds"],
+        "WV val acc, range": _range(w, "accuracy"),
+        "ECE top-label, range": _range(w, "ece_top_label"),
     }  # fmt: skip
 
 

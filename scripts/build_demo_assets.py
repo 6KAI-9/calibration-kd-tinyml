@@ -140,6 +140,48 @@ def table_row(
     return row
 
 
+SPREAD_KEYS = ("accuracy", "nll", "ece_top_label", "ece_positive_class")
+
+
+def _spread_metrics(metrics: dict[str, Any]) -> dict[str, float]:
+    return {
+        "accuracy": metrics["accuracy"], "nll": metrics["nll"],
+        "ece_top_label": metrics["ece"]["top_label_adaptive15"],
+        "ece_positive_class": metrics["ece"]["positive_class_adaptive15"],
+    }  # fmt: skip
+
+
+def seed_spread(stem: str, split: str, results_dir: Path) -> dict[str, Any]:
+    """Min and max of each headline metric over every seed of ``stem`` with a result file.
+
+    ``stem`` names seed 1 (``c1_s1_int8_cleanrep``); other seeds differ only in ``_s{n}_``.
+    """
+    cell, rest = stem.split("_s1_", 1)
+    seeds, values = [], []
+    for path in sorted(results_dir.glob(f"{cell}_s*_{rest}_{split}.json")):
+        seed = path.name[len(cell) + 2 :].split("_", 1)[0]
+        if not seed.isdigit():
+            continue
+        seeds.append(int(seed))
+        values.append(_spread_metrics(json.loads(path.read_text("utf-8"))["metrics"]))
+    order = sorted(range(len(seeds)), key=seeds.__getitem__)
+    out: dict[str, Any] = {"seeds": [seeds[i] for i in order]}
+    for key in SPREAD_KEYS:
+        column = [v[key] for v in values]
+        out[key] = [min(column), max(column)]
+    return out
+
+
+def table_note(seed_counts: list[int]) -> str:
+    """The table's honesty line, from how many seeds each row covers."""
+    if max(seed_counts) <= 1:
+        return "single seed per model, no seed spread"
+    return (
+        "seed-1 values, with the min to max range over the seeds available "
+        f"(up to {max(seed_counts)})"
+    )
+
+
 def _teacher_report() -> Any:
     spec = importlib.util.spec_from_file_location(
         "tr", REPO / "scripts" / "teacher_report.py"
@@ -267,13 +309,16 @@ def main() -> int:  # pragma: no cover - needs real artifacts
         p = {s: (preds[m["key"]][s]["p_person"], labels[s]) for s in SPLITS}
         row = table_row(m, results, p, size_kb=len(flat) / 1000, params=params)
         row["vww_recall_by_size"] = report.recall_by_size(*p["vww_test"], area)
+        for split in SPLITS:
+            row[split]["spread"] = seed_spread(m["stem"], split, REPO / "results")
+        row["seeds"] = len(row[SPLITS[0]]["spread"]["seeds"])
         rows.append(row)
         registry.append({**{k: m[k] for k in ("key", "label", "role", "arch", "precision",
                                               "resolution", "on_device")},
                          "file": f"models/{m['key']}.tflite"})  # fmt: skip
     _write_items(out, index, raw, labels, preds)
     (out / "models.json").write_text(json.dumps(registry, indent=2), "utf-8")
-    table = {"note": "single seed per model, no seed spread", "models": rows}
+    table = {"note": table_note([r["seeds"] for r in rows]), "models": rows}
     for target in (
         out / "model_table.json",
         REPO / "results" / "diagnostics" / "demo_model_table.json",
