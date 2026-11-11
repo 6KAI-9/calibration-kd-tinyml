@@ -52,8 +52,12 @@ Teacher A s2), C1 s2 and C3 s2 trained, exported and evaluated; all trained at `
 when the WSL VM shut down after its epoch-25 checkpoint (no error in the log, Windows low on memory);
 it resumed from that checkpoint through `run_kd_chain.sh` (spot check and KD determinism check
 re-passed) and the chain exited 0. Baseline s2 deliberately not run: not part of the KD grid, and it
-would have overrun the hard stop. Still to do: merge the `ckd-kd` side branch (seed ranges,
-cache-mismatch check), run the cache-mismatch check on seed 2, rebuild demo assets, update the brief.
+would have overrun the hard stop. Wrap-up done: `feat/kd-demo` merged (seed ranges, cache-mismatch
+script; its 13 tests and the 33 demo tests pass); `scripts/measure_cache_mismatch.py` run on all four
+teachers (`results/diagnostics/cache_mismatch_*.json`); demo assets rebuilt (Models page shows the
+range columns, `artifacts/demo/screens/models_seed_ranges.png`); brief regenerated with a seed-2
+section. C3 vs C1 calibration direction repeated on seed 2 (descriptive, two seeds). Full `make ci`
+not re-run since the merge.
 **Next:** the user decides whether C3 is presented. After the presentation: 2.8 τ/λ sweep on C1 by
 validation NLL, seeds 2–3, the single-view cache mismatch, teachers on the paper recipe or an ADR.
 Paper work after the presentation: 2.8 sweep (τ/λ are provisional), seeds 2–3, the single-view cache

@@ -1,0 +1,12 @@
+{
+  "n": 2048,
+  "temperature": 4.0,
+  "mean_abs_dp": 0.0280226463812277,
+  "max_abs_dp": 0.6422315345567063,
+  "mean_kl_tau": 0.0023382508159474286,
+  "flip_rate": 0.025390625,
+  "teacher": "teacher_a_s1_fp32.keras",
+  "cache_sha256": "56b33c50960d0562fcdcb9562b1dc7bf1ad4cecd3664bebdf7745fbe369cedc9",
+  "sample_seed": 0,
+  "augmentation": "training augmentation at 224 px, stateless seeds (sample_seed, i); one view per record"
+}
