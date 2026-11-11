@@ -1,0 +1,40 @@
+{
+  "provenance": {
+    "cell": "c1",
+    "seed": 2,
+    "precision": "int8",
+    "rep": "cleanrep",
+    "manifest_sha256": "31676fc6f308a9446e9e5feed4ccaceb6e3140223074804d6f85425aa70127a1",
+    "git_commit": "5472ff333854ce814667e9ef93cff2d22216146d",
+    "tf_version": "2.21.0",
+    "timestamp": "2026-11-11T00:24:36Z"
+  },
+  "eval": {
+    "split": "wv_validation",
+    "n": 18582,
+    "baseline": "none"
+  },
+  "metrics": {
+    "accuracy": 0.7915724895059735,
+    "f1": 0.7569501098211484,
+    "ece": {
+      "top_label_ew10": 0.11180132318910774,
+      "top_label_ew15": 0.11180132318910774,
+      "top_label_ew20": 0.11180132318910774,
+      "top_label_adaptive15": 0.11180132318910774,
+      "positive_class_ew10": 0.133436003255839,
+      "positive_class_ew15": 0.13358904114196535,
+      "positive_class_ew20": 0.133436003255839,
+      "positive_class_adaptive15": 0.133436003255839
+    },
+    "nll": 0.6899977010556818,
+    "nll_clipped": 1757,
+    "n_ties": 89,
+    "evidence": null,
+    "brier": 0.16289238031091918,
+    "aurc": 0.11829199819223978,
+    "excess_aurc": 0.09487614038868779,
+    "size_kb": 319.136,
+    "arena_kb": 103.576
+  }
+}

@@ -47,6 +47,13 @@ Try it takes one source at a time and its training check no longer boots WSL (`c
 Walkthrough video re-recorded (`artifacts/demo/video/walkthrough.webm`); presentation brief at
 `artifacts/demo/brief.md` (generated from results, includes C3 and the audit). For the talk, open
 http://localhost:8501 in a normal browser: an automation-controlled window swallows file dialogs.
+**Seed 2 (2026-11-11, `artifacts/seed2.log`):** Teacher A s2, Teacher B s2 (selected against
+Teacher A s2), C1 s2 and C3 s2 trained, exported and evaluated; all trained at `5472ff3`. C3 s2 stopped
+when the WSL VM shut down after its epoch-25 checkpoint (no error in the log, Windows low on memory);
+it resumed from that checkpoint through `run_kd_chain.sh` (spot check and KD determinism check
+re-passed) and the chain exited 0. Baseline s2 deliberately not run: not part of the KD grid, and it
+would have overrun the hard stop. Still to do: merge the `ckd-kd` side branch (seed ranges,
+cache-mismatch check), run the cache-mismatch check on seed 2, rebuild demo assets, update the brief.
 **Next:** the user decides whether C3 is presented. After the presentation: 2.8 τ/λ sweep on C1 by
 validation NLL, seeds 2–3, the single-view cache mismatch, teachers on the paper recipe or an ADR.
 Paper work after the presentation: 2.8 sweep (τ/λ are provisional), seeds 2–3, the single-view cache
