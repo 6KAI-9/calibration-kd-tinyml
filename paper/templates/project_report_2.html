@@ -1,0 +1,132 @@
+<!-- ============================ 5 ============================ -->
+<h1 class="ch" id="c5">5&nbsp;&nbsp;System Architecture and Environment</h1>
+<h2>5.1&nbsp;&nbsp;End-to-end pipeline</h2>
+<figure><div class="pipeline">
+<div class="box"><b>Fetch</b>HF parquet shards, SHA-256 verified</div><div class="arr">→</div>
+<div class="box"><b>Manifest</b>hash-locked splits, tags, seal</div><div class="arr">→</div>
+<div class="box"><b>Loader</b>manifest-only, seeded, deterministic</div><div class="arr">→</div>
+<div class="box"><b>Teachers</b>ResNet-50, CE / focal, online selection</div><div class="arr">→</div>
+<div class="box"><b>Logit cache</b>hashed, bound to student</div><div class="arr">→</div>
+<div class="box"><b>Student</b>MobileNetV1 ×0.25, KD</div><div class="arr">→</div>
+<div class="box"><b>Export</b>TFLite INT8, TFLM arena probe</div><div class="arr">→</div>
+<div class="box"><b>Evaluate</b>predictions → results JSON</div><div class="arr">→</div>
+<div class="box"><b>Documents</b>tables, figures, claims generated</div>
+</div><figcaption><b>Figure 5.1.</b> The pipeline. Each stage writes an artifact with provenance (manifest hash, git commit, TF version, seeds, upstream hashes), and each downstream stage refuses an input whose hash does not match.</figcaption></figure>
+
+<h2>5.2&nbsp;&nbsp;Repository layout</h2>
+<pre>calibration-kd-tinyml/
+├── CLAUDE.md, docs/ROADMAP.md     operating contract and 24-section build specification
+├── docs/STATE.md, DECISIONS.md    ledger (phase, checkboxes, next action) and append-only ADR log
+├── configs/experiment_schema.yaml one schema, every key present; holds the manifest SHA-256
+├── manifests/                      splits_v1.json (locked), vww_minival_v1.json, shard lists
+├── src/data/                       loader, augment, sealing, frames (in-definition frame), vww
+├── src/models/                     student, teachers, evidential_head, io
+├── src/losses/                     focal, kd
+├── src/quant/                      export, rep_dataset, footprint, tflm_probe
+├── src/metrics/                    ece, proper_scores, risk_coverage, baselines, evidence, roc, report
+├── src/                            train, train_teacher, evaluate, evaluate_teacher, logit_cache, gate1, results
+├── scripts/                        fetch, manifest, audits, determinism checks, diagnostics, document builders
+├── tests/                          {{git.test_modules|raw}} modules, {{git.tests|raw}} tests
+├── results/                        one JSON per (cell, seed, precision, rep, split); committed
+├── artifacts/                      checkpoints, .tflite files, predictions, logit caches (git-ignored)
+├── demo/                           native-Windows Streamlit demo, own environment
+└── paper/                          metric conventions, document templates</pre>
+
+<h2>5.3&nbsp;&nbsp;Environment</h2>
+<div class="tblock"><div class="tcap"><b>Table 5.1.</b> The pinned stack (from <code>docs/STATE.md</code> §0).</div>
+<table><thead><tr><th>Item</th><th>Value</th></tr></thead><tbody>
+<tr><td>Framework</td><td>TensorFlow {{tf|raw}} (recorded in every result file) with Keras 3, locked in <code>uv.lock</code></td></tr>
+<tr><td>GPU</td><td>NVIDIA GeForce RTX 4060 Laptop GPU, 8&nbsp;GB</td></tr>
+<tr><td>OS</td><td>Windows 11 host; training in WSL2 Ubuntu, capped at 8&nbsp;GB RAM and 8&nbsp;GB swap</td></tr>
+<tr><td>Python / env</td><td>Python 3.12, <code>uv</code> with a lockfile; the demo has its own TFLite-only environment on native Windows</td></tr>
+<tr><td>Tooling</td><td><code>ruff</code> (lint and format), <code>mypy --strict</code> on metrics and losses, <code>pytest</code> + <code>hypothesis</code></td></tr>
+</tbody></table></div>
+<p>Two environment problems needed recorded workarounds. The pinned TensorFlow wheel could not find cuSOLVER, which a sourced environment script fixes. A single-process test run exhausted WSL's memory cap, so CI now runs one pytest process per module with combined coverage, skipping no test. A standing rule forbids running TensorFlow while a dataset fetch is active, because both compete for the capped memory.</p>
+
+<h2>5.4&nbsp;&nbsp;Determinism engineering</h2>
+<p>A calibration difference between two cells is only meaningful if rerunning a cell reproduces it. TensorFlow's global op-determinism switch is unavailable for this model, so it was replaced by GPU-level determinism flags (deterministic cuDNN and XLA GPU ops) set before TensorFlow is imported. Three checks enforce the result:</p>
+<ul>
+<li><code>verify_determinism.py</code>: fixed seed ⇒ byte-identical initial weights and byte-identical weights after training steps.</li>
+<li><code>verify_pipeline_determinism.py</code>: 30 augmented batches hashed in two fresh processes with different thread pools and hash seeds must be byte-identical.</li>
+<li><code>verify_training_determinism.py</code>: every new training configuration must pass a two-process check <i>before its first real run</i>. This is part of the task's acceptance test.</li>
+</ul>
+<p>Training checkpoints every epoch and resumes byte-identically. This was exercised for real when WSL shut down during C3 seed 2: the run resumed from its epoch-25 checkpoint, re-passed the spot and determinism checks, and finished. Teachers are exempt from the flags, because they would slow ResNet-50 training too much. Their hashed checkpoints and logit caches are the reproducibility boundary instead: a student refuses a cache whose hash does not match.</p>
+
+<h2>5.5&nbsp;&nbsp;Throughput</h2>
+<p>A measured throughput profile sized the training plan. Student training at {{cfg.data.student_res|int}}&nbsp;px is <b>input-bound</b>: the GPU processes {{thr.per_second.gpu_96|f0}} images/s, but end-to-end throughput is {{thr.per_second.end_to_end_96|f0}} images/s because JPEG decoding and resizing dominate. Teacher training at {{cfg.data.teacher_res|int}}&nbsp;px is GPU-bound at {{thr.per_second.gpu_224|f0}} images/s. Both facts set the epoch budgets in Chapter&nbsp;7.</p>
+
+<!-- ============================ 6 ============================ -->
+<h1 class="ch" id="c6">6&nbsp;&nbsp;Models</h1>
+<h2>6.1&nbsp;&nbsp;Student: MobileNetV1 ×0.25</h2>
+<p>The student is a port of the MLPerf Tiny Visual Wake Words reference <i>as it actually trained</i>, not as its paper describes it. The ports follow the reference code: depthwise kernels use Glorot initialisation, there is no L2 penalty, and the width multiplier is 0.25 at a {{cfg.data.student_res|int}}×{{cfg.data.student_res|int}}×3 input. It has <b>{{dm.baseline_int8.params|int}} parameters</b>. A test checks this against a hand-derived count. The FP32 Keras file is {{dm.baseline_fp32.size_kb|f1}}&nbsp;KB and the INT8 TFLite file {{dm.baseline_int8.size_kb|f1}}&nbsp;KB.</p>
+<p>For distillation, the student keeps outputting probabilities rather than logits, so training, checkpointing, resume and INT8 export all use the same model as the baseline. Its logits are recovered inside the loss as log&nbsp;<i>p<sub>S</sub></i>. Softmax is shift-invariant, so softmax(log&nbsp;<i>p<sub>S</sub></i>/τ) equals softmax(<i>z<sub>S</sub></i>/τ) exactly while <i>p<sub>S</sub></i> is above float32's smallest normal.</p>
+
+<h2>6.2&nbsp;&nbsp;Teachers: ResNet-50</h2>
+<p>Both teachers are ImageNet-pretrained ResNet-50 at {{cfg.data.teacher_res|int}}×{{cfg.data.teacher_res|int}} with a new two-way head: <b>{{dm.teacher_a.params|int}} parameters</b>, {{dm.teacher_a.size_kb|f0}}&nbsp;KB in float32, about {{ratio|f0}} times the student's parameter count. They exist only to be distilled from and to serve as an accuracy reference; they are never deployed.</p>
+
+<h2>6.3&nbsp;&nbsp;Evidential head (built, not yet trained)</h2>
+<p><code>src/models/evidential_head.py</code> implements the ReLU-evidence Dirichlet head in both export variants. In <code>full_int8</code>, evidence → α → α/S runs inside the quantized graph. In <code>boundary_int8</code>, the graph ends at the evidence and α/S is two host-side divisions after dequantization. At P0, both variants of an <i>untrained</i> model were converted to pure INT8 with zero fallback to float TensorFlow ops. That establishes <b>op support</b> only. Dynamic ranges and the ECE gap between the variants need a trained model, and they are a P3 task. Collapse instrumentation is already in <code>src/metrics/evidence.py</code>: the count of zero-evidence samples, and the 10th/50th/90th percentiles of <i>S</i> split by correctness. A mean <i>S</i> alone would hide a bimodal model.</p>
+
+<!-- ============================ 7 ============================ -->
+<h1 class="ch" id="c7">7&nbsp;&nbsp;Training</h1>
+<h2>7.1&nbsp;&nbsp;Student recipe</h2>
+<p>All students (baseline, C1, C3) share the MLPerf reference recipe: Adam, batch {{h.student_cfg.batch_size|int}}, {{h.student_epochs|int}} epochs in three learning-rate stages, a fresh optimizer per stage as the reference recompiles, and last-epoch weights kept (no checkpoint selection on the student). The configuration is read from the schema; nothing is hard-coded.</p>
+<div class="two"><div class="tblock"><div class="tcap"><b>Table 7.1.</b> Student learning-rate stages.</div>{{tbl.student_stages|raw}}</div>
+<div class="tblock"><div class="tcap"><b>Table 7.2.</b> Teacher fine-tuning stages (presentation schedule).</div>{{tbl.teacher_stages|raw}}</div></div>
+<figure><img src="figures/training_curves.png" alt="Training curves"><figcaption><b>Figure 7.1.</b> Validation NLL and accuracy per epoch for the baseline and the two seed-1 distilled students. C3's validation NLL separates from the others after the first learning-rate stage and stays lower.</figcaption></figure>
+
+<h2>7.2&nbsp;&nbsp;Teacher recipe and selection</h2>
+<p>Teachers fine-tune with batch {{h.teacher_cfg.batch_size|int}} and {{h.teacher_cfg.accumulation_steps|int}}-step gradient accumulation (effective {{h.teacher_cfg.minimum_effective_batch|int}}), mixed float16 with a float32 output, and BatchNorm in inference mode. A frozen-backbone head warm-up is followed by full fine-tuning, with a fresh Adam per stage. The 10-epoch schedule was sized to roughly an hour per teacher. A timing check confirmed it, and a seed-1 teacher took {{h.ta1.train_min|f0}} minutes. It is shorter than a paper-grade schedule, which is a recorded limitation.</p>
+<p>Selection runs <b>online</b>, every epoch, on the in-definition validation frame, and survives a resume:</p>
+<ul>
+<li><b>Teacher A (CE)</b> keeps its best-accuracy epoch.</li>
+<li><b>Teacher B (focal, γ&nbsp;=&nbsp;{{cfg.teacher.focal_gamma|f0}})</b> keeps its lowest top-label adaptive-15 ECE epoch among epochs whose accuracy is at least its paired Teacher A's selected accuracy minus one point. If no epoch qualifies, nothing is written, and that triggers the pre-registered γ sweep.</li>
+</ul>
+<p>The ECE form and an absolute noise floor for comparing teachers were both fixed <b>before any teacher ECE was read</b>. The floor came from bootstrapping the baseline student on the frame: SD {{nf.bootstrap_sd|f4}} over {{nf.resamples|int}} resamples, floor {{nf.floor|f4}}. Selecting Teacher B on accuracy "by habit" would erase the grid's horizontal axis, so the selection code has its own tests.</p>
+<div class="tblock"><div class="tcap"><b>Table 7.3.</b> Teacher selection outcomes (epochs counted from 1) and evaluation.</div>{{tbl.teachers|raw}}</div>
+<figure><img src="figures/teacher_selection.png" alt="Teacher selection trajectories"><figcaption><b>Figure 7.2.</b> Teacher selection. At seed 1, Teacher B's lowest-ECE epoch ({{h.b1_best_epoch|int}}, frame ECE {{h.b1_best_ece|f4}}) reached accuracy {{h.b1_best_acc|f4}}, just {{h.b1_best_shortfall|f4}} under the floor of {{h.b1_floor|f4}}. The hard cut stood, and epoch {{h.tb1.selected|int}} (frame ECE {{h.tb1.frame_ece|f4}}) was kept. The rule was not bent after the fact.</figcaption></figure>
+
+<h2>7.3&nbsp;&nbsp;Distillation</h2>
+<p>Each teacher's logits for every training record are cached once, by <code>src/logit_cache.py</code>, from the unaugmented {{cfg.data.teacher_res|int}}&nbsp;px image. The teacher checkpoint and the cache are both hashed, and a KD student refuses to train against a mismatch. A 100-sample spot check against a live forward pass guards the cache's contents. Student seed <i>s</i> distils from teacher seed <i>s</i>, so differences between seeds include teacher variance. The KD hyperparameters are <b>provisional</b>: τ&nbsp;=&nbsp;{{h.kd.temperature|f0}} and λ&nbsp;=&nbsp;{{h.kd.lambda_kd|f1}}, the schema defaults, used before the sweep (task 2.8) that will choose them once on C1 by validation NLL.</p>
+<p>The cache is <b>single-view</b>: the student trains on augmented crops while the target comes from the uncropped image. The mismatch was measured by running each teacher on augmented views:</p>
+<div class="tblock"><div class="tcap"><b>Table 7.4.</b> Single-view cache mismatch: teacher outputs on augmented training views against the cached unaugmented outputs.</div>{{tbl.cache|raw}}</div>
+<p>The augmentation is mild, so the mismatch is small. It is accepted for now and recorded as a limitation. Caching several fixed crops per image is the planned correction if the sweep shows it matters.</p>
+
+<!-- ============================ 8 ============================ -->
+<h1 class="ch" id="c8">8&nbsp;&nbsp;Quantization and Deployment</h1>
+<h2>8.1&nbsp;&nbsp;Post-training quantization</h2>
+<p><code>src/quant/export.py</code> converts each trained student to a full-integer TFLite model with int8 input and output. Calibration uses {{cfg.quant.rep_samples|int}} fixed clean validation images (seed {{cfg.quant.rep_seed|int}}). A shift-mixed representative set and its exclusion from clean metrics are planned for P4. Every exported student is <b>{{r.c1_s1_int8_cleanrep.val.size_kb|f1}}&nbsp;KB</b>, under the MLPerf Tiny reference budget of 325&nbsp;KB. Its tensor arena is <b>{{r.c1_s1_int8_cleanrep.val.arena_kb|f1}}&nbsp;KB</b>, measured by the TFLite Micro interpreter itself. Each arena probe runs in a child process because TFLM can crash outright on degenerate quantization scales. That behaviour is also a planned early-warning sign of evidence collapse at P3.</p>
+<div class="tblock"><div class="tcap"><b>Table 8.1.</b> The cost of INT8 per student: INT8 minus FP32 on both evaluation sets. Flips: share of images whose decision changes. NLL clips: FP32 → INT8 count of probabilities at exactly 0 or 1 on validation.</div>{{tbl.int8|raw}}</div>
+
+<h2>8.2&nbsp;&nbsp;Latency</h2>
+<p>Latency was measured on the demo machine's CPU with one thread, as the median of {{lat.runs|int}} runs per image on preprocessed input. This is a laptop CPU, <b>not a microcontroller</b>; the numbers rank models, they do not predict MCU timing.</p>
+<div class="tblock"><div class="tcap"><b>Table 8.2.</b> Size and single-thread CPU latency.</div>{{tbl.latency|raw}}</div>
+
+<h2>8.3&nbsp;&nbsp;The two head variants (evidential cells)</h2>
+<p>For softmax students there is one INT8 artifact. For evidential students the roadmap requires both <code>full_int8</code> and <code>boundary_int8</code>, and their calibration gap will be reported as its own table: what naively quantizing an evidential head costs, and how much decoupling at the evidence boundary recovers. The project must not drop <code>full_int8</code> as an optimization. It is the honest deployed artifact, and dropping it would silently narrow the claim.</p>
+
+<!-- ============================ 9 ============================ -->
+<h1 class="ch" id="c9">9&nbsp;&nbsp;Evaluation Methodology</h1>
+<h2>9.1&nbsp;&nbsp;Metrics engine</h2>
+<p><code>src/metrics/</code> implements every metric in plain NumPy, under <code>mypy --strict</code> and a <b>100% line-coverage floor</b>. A bug there would not crash; it would produce a wrong paper. Conventions were pinned in an ADR before implementation. The prediction threshold is one half, and an exact tie predicts "no person". NLL clips at 10<sup>−12</sup>, with the clip count reported per artifact. Brier is the binary positive-class form. Adaptive bins keep tied confidences together. Excess AURC is floored at zero. Property tests (with <code>hypothesis</code>) check invariants: every ECE variant lies in [0,&nbsp;1]; cumulative errors on the risk–coverage curve never decrease; full-coverage risk equals the error rate; excess AURC is non-negative; scaling never mutates its input. A fixture predictor's ECE is pinned to 10<sup>−6</sup>, so a refactor cannot silently rewrite history.</p>
+
+<h2>9.2&nbsp;&nbsp;Evaluation sets</h2>
+<ul>
+<li><b>Wake Vision validation</b> (N&nbsp;=&nbsp;{{count.val|int}}): full, the in-definition frame, and per-axis slices.</li>
+<li><b>VWW test</b> (N&nbsp;=&nbsp;{{count.vww_n|int}}): never read by any selection step.</li>
+<li><b>Wake Vision test</b>: sealed until P5.</li>
+</ul>
+
+<h2>9.3&nbsp;&nbsp;Statistics</h2>
+<p>With two seeds, results are reported per seed with ranges; no seed-level test is claimed. The plan's rule is that every delta either exceeds the seed spread or is labelled inconclusive. Within a seed, two models scored on the same images are compared with a <b>paired bootstrap</b>: {{a.provenance.bootstrap.resamples|int}} resamples (seed {{a.provenance.bootstrap.seed|int}}), images drawn jointly, 95% percentile interval. The paired design removes the shared image-sampling noise that an unpaired comparison would double-count.</p>
+
+<h2>9.4&nbsp;&nbsp;Temperature scaling baseline</h2>
+<p>Temperature scaling is the standard post-hoc fix: divide the logit by one fitted scalar <i>T</i>. It is implemented in <code>src/metrics/baselines.py</code> as a bisection on the NLL gradient. For this report it was fitted per model on the in-definition validation frame (N&nbsp;=&nbsp;{{a.slice_n.frame|int}}) and scored on VWW test, which no fitting step touches. INT8 outputs can be exactly 0 or 1, so logits are computed from <i>p</i> clipped away from the ends. This is a post-hoc diagnostic, labelled as such.</p>
+
+<h2>9.5&nbsp;&nbsp;How numbers reach this document</h2>
+<p>Nobody types a metric into a document. The chain is:</p>
+<ol>
+<li>Evaluators write <code>results/{cell}_s{seed}_{precision}[_{rep}]_{split}.json</code>, each carrying manifest hash, git commit, TF version and timestamp. They also save per-image predictions.</li>
+<li><code>scripts/report_analysis.py</code> recomputes slices, bootstraps and temperature scaling from those predictions with the tested metrics code, and writes <code>results/diagnostics/report_analysis.json</code>. It checks that the in-definition frame it rebuilds has exactly the size recorded at teacher-training time.</li>
+<li><code>scripts/build_report.py</code> loads both and cross-checks {{checked|int}} recomputed values against the result files. Accuracy and N must match exactly; ECE, NLL and Brier must match within float32 storage rounding. The largest discrepancy is {{worst|f6}}. It then asserts each of the {{n_claims|raw}} directional claims made in the prose, and renders the templates. A rerun that flips any claimed direction fails the build instead of printing a stale sentence.</li>
+</ol>

@@ -1,0 +1,221 @@
+<!-- ============================ 10 ============================ -->
+<h1 class="ch" id="c10">10&nbsp;&nbsp;Results</h1>
+<div class="note"><p><b>Read every number in this chapter as preliminary.</b> There are two paired seeds per cell (the plan is three) and one for the baseline. τ and λ are pre-sweep values, and teachers ran a shortened schedule. Within-seed comparisons carry bootstrap intervals; across seeds we describe ranges and claim no significance.</p></div>
+
+<h2>10.1&nbsp;&nbsp;All artifacts</h2>
+<div class="tblock"><div class="tcap"><b>Table 10.1.</b> Every evaluated artifact. ECE<sub>TL</sub>/ECE<sub>PC</sub>: top-label / positive-class adaptive-15 ECE. e-AURC: excess area under the risk–coverage curve. Lower is better except accuracy.</div>{{tbl.main|raw}}</div>
+<div class="tblock"><div class="tcap"><b>Table 10.2.</b> Per-cell means over the two paired seeds, with the min–max range in grey.</div>{{tbl.cells|raw}}</div>
+
+<h2>10.2&nbsp;&nbsp;Accuracy and the Gate 1 outcome</h2>
+<p>Gate 1 is a pipeline sanity gate: FP32 VWW test accuracy of at least {{g1.gate1_floor.floor|pct0}} (MLPerf Tiny's closed-division target), an INT8 drop under 1.5 points, and a file of at most 325&nbsp;KB. The baseline passed the INT8 and size checks. It reached <b>{{g1.gate1_floor.accuracy|pct2}}</b> FP32 accuracy, short of the floor by less than one binomial standard error ({{g1.gate1_floor.se|f4}}, N&nbsp;=&nbsp;{{g1.gate1_floor.n|int}}). <b>The gate is recorded as FAILED.</b> No threshold was changed and no retraining was run to pass it. The phase was closed by an explicit, documented decision based on the diagnosis in Section&nbsp;4.7.</p>
+<p>Two post-hoc relabellings of VWW test, chosen after seeing the result and therefore not a pass, quantify the label-definition effect on the same model. With the MLPerf training set's 2.5% box rule the model scores {{g1.vww_area_rules_post_hoc.silicon_labs_bbox_2p5.accuracy|pct1}} ({{g1.vww_area_rules_post_hoc.silicon_labs_bbox_2p5.dropped|int}} images dropped). With Wake Vision's 5% rule it scores {{g1.vww_area_rules_post_hoc.wake_vision_bbox_5.accuracy|pct1}} ({{g1.vww_area_rules_post_hoc.wake_vision_bbox_5.dropped|int}} dropped).</p>
+<p>Distillation raises accuracy over the non-distilled baseline. At seed 1 (INT8), C1 gains {{d.kd.c1.val.acc|spct1}} on validation and {{d.kd.c1.vww.acc|spct1}} on VWW test; C3 gains {{d.kd.c3.val.acc|spct1}} and {{d.kd.c3.vww.acc|spct1}}. Both distilled students' INT8 VWW accuracy is at or above the floor at seed 1: C1 {{r.c1_s1_int8_cleanrep.vww.acc|pct2}}, C3 {{r.c3_s1_int8_cleanrep.vww.acc|pct2}}. This is reported as a description, not as an accuracy contribution, which the project does not claim.</p>
+
+<h2>10.3&nbsp;&nbsp;RQ1: what INT8 quantization costs</h2>
+<p>Table&nbsp;8.1 gives the per-student changes. For every student, INT8 changes accuracy by under one point and top-label ECE by under one point on both evaluation sets. Between {{a.int8_agreement.c3_s2.wv_validation.flip_rate|pct1}} and {{a.int8_agreement.c1_s1.vww_test.flip_rate|pct1}} of decisions flip. The cost concentrates in <b>NLL</b>, and the clip counts show why. The INT8 output grid can represent <i>p</i>&nbsp;=&nbsp;0 or 1 exactly, so a student that is very sharp in FP32 lands some confidently wrong predictions on the end points. There NLL is clipped at its maximum, and each such image adds a large constant to the mean. C1 seed 2, the sharpest student, has {{r.c1_s2_int8_cleanrep.val.nll_clipped|int}} saturated validation images after quantization, and its NLL rises by {{d.q.c1_s2.val.nll|sgn}}. Both C3 students saturate none, and their NLL rises by {{d.q.c3_s1.val.nll|sgn}} and {{d.q.c3_s2.val.nll|sgn}}. <b>The calibration cost of INT8 depends on how sharp the student already is,</b> so it cannot be judged apart from the teacher that shaped it.</p>
+
+<h2>10.4&nbsp;&nbsp;RQ2: the teacher axis</h2>
+<figure><img src="figures/confidence_gap.png" alt="Confidence gap"><figcaption><b>Figure 10.1.</b> Mean top-label confidence minus accuracy; positive means overconfident. The CE teacher is roughly calibrated and the focal teacher underconfident. Each distilled student sits on its teacher's side of the non-distilled baseline, on every evaluation set and both seeds.</figcaption></figure>
+<p><b>The calibration-aware teacher is not a better-calibrated teacher.</b> By ECE<sub>TL</sub> on validation, Teacher B is worse than Teacher A on both seeds ({{d.tb.s1.val.ece_tl|sgn}}, {{d.tb.s2.val.ece_tl|sgn}}) at slightly lower accuracy ({{d.tb.s1.val.acc|sgn}}, {{d.tb.s2.val.acc|sgn}}). Its error has the opposite sign: it is <i>underconfident</i>, with mean confidence {{a.overall.teacher_b_s1_fp32.wv_validation.gap|sgn3}} and {{a.overall.teacher_b_s2_fp32.wv_validation.gap|sgn3}} relative to accuracy, against Teacher A's {{a.overall.teacher_a_s1_fp32.wv_validation.gap|sgn3}} and {{a.overall.teacher_a_s2_fp32.wv_validation.gap|sgn3}}. The pre-registered Gate 2 separation test asks for Teacher B's ECE to be <i>below</i> Teacher A's on every seed, and it would fail on the evidence so far.</p>
+<p><b>The students nonetheless separate.</b> Hard-label training plus the label-definition shift makes the student overconfident. A softened, underconfident target pulls it back, and a sharp target pushes it further. C1 INT8 ends {{a.overall.c1_s1_int8_cleanrep.wv_validation.gap|sgn3}} and {{a.overall.c1_s2_int8_cleanrep.wv_validation.gap|sgn3}} overconfident on validation; C3 INT8 ends at {{a.overall.c3_s1_int8_cleanrep.wv_validation.gap|sgn3}} and {{a.overall.c3_s2_int8_cleanrep.wv_validation.gap|sgn3}}.</p>
+<div class="tblock"><div class="tcap"><b>Table 10.3.</b> C3 minus C1 (INT8), paired by seed, with paired-bootstrap 95% intervals. Bold: interval excludes zero. Negative ΔECE and ΔNLL favour C3.</div>{{tbl.boot_int8|raw}}</div>
+<p>On the full validation set and on VWW test, C3's ECE<sub>TL</sub> is lower than C1's on both seeds, with intervals excluding zero. NLL favours C3 on both seeds and both sets, and accuracy differences on VWW test are indistinguishable from zero. The same directions hold in FP32 (Appendix&nbsp;B), so this is a property of the distilled networks, not of quantization. The <b>magnitude</b> varies a lot between seeds: on validation, ΔNLL is {{d.t.s1.val.nll|sgn}} at seed 1 and {{d.t.s2.val.nll|sgn}} at seed 2. That is why the project states a direction that repeated, not an effect size.</p>
+<p>Because the first C3 result looked "too good" (a large ECE gain at no accuracy cost), it triggered a mandatory stop-and-ask, and a <b>leak audit</b> was run before C3 was presented (Section&nbsp;11.4). It found no leak. The direction then repeated on an independently trained seed-2 teacher and student.</p>
+
+<h2>10.5&nbsp;&nbsp;Reliability</h2>
+<figure><img src="figures/reliability.png" alt="Reliability diagrams"><figcaption><b>Figure 10.2.</b> Reliability on Wake Vision validation, INT8. Left pair: top-label confidence against accuracy (15 equal-mass bins). C1 lies below the diagonal (overconfident), C3 near or above it. Right pair: <i>p</i>(person) against the observed person rate (10 equal-width bins). Every model lies above the diagonal because all of them under-call persons, a bias top-label ECE cannot see.</figcaption></figure>
+<p>The two ECE forms disagree informatively. Against the baseline at seed 1, C1 <i>raises</i> ECE<sub>TL</sub> on validation ({{d.kd.c1.val.ece_tl|sgn}}) but <i>lowers</i> ECE<sub>PC</sub> ({{d.kd.c1.val.ece_pc|sgn}}). Distilling from the CE teacher corrects part of the student's under-calling of persons while making it more confident overall. A study reporting only one form would have reached the opposite conclusion from a study reporting the other, which is why both forms are mandatory here.</p>
+
+<h2>10.6&nbsp;&nbsp;Where the gap lives: slices</h2>
+<p>Splitting validation at the frame boundary decomposes the teacher-axis effect (Table&nbsp;10.3, rows 3–4 per seed). <b>Inside the in-definition frame</b>, C3−C1 in ECE<sub>TL</sub> is {{a.paired_bootstrap.c3_vs_c1_s1_int8.wv_validation_frame.ece_tl.delta|sgn}} and {{a.paired_bootstrap.c3_vs_c1_s2_int8.wv_validation_frame.ece_tl.delta|sgn}}, with intervals that include zero on both seeds. <b>Outside the frame</b> it is {{a.paired_bootstrap.c3_vs_c1_s1_int8.wv_validation_outside_frame.ece_tl.delta|sgn}} and {{a.paired_bootstrap.c3_vs_c1_s2_int8.wv_validation_outside_frame.ece_tl.delta|sgn}}. Outside the frame every student misses most positives. C1 seed 1 is right on {{a.slices.c1_s1_int8_cleanrep.outside_frame.accuracy|pct0}} of them at mean confidence {{a.slices.c1_s1_int8_cleanrep.outside_frame.mean_conf|f2}}; C3 seed 1 is right on {{a.slices.c3_s1_int8_cleanrep.outside_frame.accuracy|pct0}} at {{a.slices.c3_s1_int8_cleanrep.outside_frame.mean_conf|f2}}.</p>
+<figure><img src="figures/distance_slices.png" class="col" alt="Recall and confidence by distance slice"><figcaption><b>Figure 10.3.</b> Validation positives by distance tag. Recall falls from near to far to untagged for every model, the teacher included. C3 trades a little confidence for recall on every slice.</figcaption></figure>
+<div class="tblock"><div class="tcap"><b>Table 10.4.</b> Accuracy per validation slice (recall on positive-only slices). Axes are never pooled.</div>{{tbl.slice_acc|raw}}</div>
+<div class="tblock"><div class="tcap"><b>Table 10.5.</b> Confidence gap (mean top-label confidence minus accuracy) per validation slice.</div>{{tbl.slice_gap|raw}}</div>
+<div class="tblock"><div class="tcap"><b>Table 10.6.</b> Top-label adaptive-15 ECE per validation slice. On the small positive-only slices this is a coarse estimate; the gap in Table&nbsp;10.5 is the more direct reading.</div>{{tbl.slice_ece|raw}}</div>
+<p>Lighting matters far less than distance on validation. Dark and normal light differ by under two points for every model, in both directions. Bright images are the easiest slice for every model. Dark images carry a higher person rate ({{a.slices.c1_s1_int8_cleanrep.dark.base_rate|f3}} against {{a.slices.c1_s1_int8_cleanrep.normal_lighting.base_rate|f3}}), so slice accuracies mix difficulty with base rate. These are validation slices; the corresponding test slices stay sealed until P5.</p>
+
+<h2>10.7&nbsp;&nbsp;Temperature scaling: a scalar removes the gap</h2>
+<div class="tblock"><div class="tcap"><b>Table 10.7.</b> Temperature fitted on the in-definition validation frame, scored on VWW test: before → after.</div>{{tbl.ts|raw}}</div>
+<p>If what transfers is a global sharpness offset, a single fitted temperature should remove most of it, and it does. The fitted temperature is above one for C1 (soften) and below one for C3 and Teacher B (sharpen). After scaling, C1's VWW ECE<sub>TL</sub> ({{a.temperature.c1_s1_int8_cleanrep.vww_after.ece_tl|f4}}, {{a.temperature.c1_s2_int8_cleanrep.vww_after.ece_tl|f4}}) is at or below C3's ({{a.temperature.c3_s1_int8_cleanrep.vww_after.ece_tl|f4}}, {{a.temperature.c3_s2_int8_cleanrep.vww_after.ece_tl|f4}}) on both seeds. Teacher B's own VWW ECE<sub>TL</sub> drops from {{a.temperature.teacher_b_s1_fp32.vww_before.ece_tl|f4}} to {{a.temperature.teacher_b_s1_fp32.vww_after.ece_tl|f4}} at seed 1. For deployment the conclusion is practical. On a two-class INT8 detector, temperature scaling is one subtraction of logs and one division on the host, so the calibration-aware teacher's benefit can be obtained more cheaply after the fact.</p>
+
+<h2>10.8&nbsp;&nbsp;Robustness to binning</h2>
+<div class="tblock"><div class="tcap"><b>Table 10.8.</b> ECE under every binning scheme for the INT8 students.</div>{{tbl.bins|raw}}</div>
+<p>C3's top-label ECE is below C1's under all four binning schemes, for both seeds and both evaluation sets. The ROADMAP requires a conclusion to hold under at least two schemes; this one holds under four.</p>
+
+<h2>10.9&nbsp;&nbsp;Selective prediction</h2>
+<figure><img src="figures/risk_coverage.png" class="col" alt="Risk-coverage"><figcaption><b>Figure 10.4.</b> Risk–coverage on Wake Vision validation (INT8). Both distilled students lie below the baseline over almost all coverage. C1 and C3 are close, and their order changes with coverage and seed.</figcaption></figure>
+<p>Calibration says whether the confidence <i>level</i> is right; selective prediction asks whether confidence <i>ranks</i> errors. Both distilled students have lower e-AURC than the baseline on both seeds. Between C1 and C3 the order flips: C1 is better at seed 1 ({{r.c1_s1_int8_cleanrep.val.eaurc|f4}} vs {{r.c3_s1_int8_cleanrep.val.eaurc|f4}}), C3 at seed 2 ({{r.c3_s2_int8_cleanrep.val.eaurc|f4}} vs {{r.c1_s2_int8_cleanrep.val.eaurc|f4}}). This is consistent with Section&nbsp;10.7: the teacher recipe changes the confidence scale more than it changes which images the student is unsure about.</p>
+
+<h2>10.10&nbsp;&nbsp;Summary of findings</h2>
+<div class="keybox"><ol>
+<li><b>INT8 is cheap on average and expensive at the edges.</b> Accuracy and top-label ECE move by under one point. NLL rises sharply only for students sharp enough to saturate the output grid.</li>
+<li><b>The student inherits its teacher's sharpness.</b> An underconfident focal-loss teacher yields a less overconfident student, with lower ECE on full validation and VWW test on both seeds. This holds although the teacher itself has the higher ECE.</li>
+<li><b>The inherited quantity is a global scale.</b> The gap vanishes inside the training-label definition, and one temperature removes it on held-out data.</li>
+<li><b>The dataset's label-definition shift dominates miscalibration.</b> It must be controlled for (here, by the in-definition frame) before any calibration comparison on Wake Vision means anything.</li>
+</ol></div>
+
+<!-- ============================ 11 ============================ -->
+<h1 class="ch" id="c11">11&nbsp;&nbsp;Verification and Quality Assurance</h1>
+<h2>11.1&nbsp;&nbsp;Test-driven development</h2>
+<p>Every task in the build follows the same loop. Read the ledger and pick the next unblocked task. Write its acceptance test first and watch it fail. Implement in typed, documented modules under 400 lines. Run the task's exact gate command and require exit code 0. Then commit and update the ledger. A failure gets at most three repair cycles. The second loads a structured debugging procedure, and the third stops work and writes a blocker report. Forbidden actions are explicit: weakening, skipping or narrowing a failing test; mocking the unit under test; hard-coding an expected value copied from a possibly-wrong output; touching a sealed split; editing the locked manifest; skipping hooks.</p>
+
+<h2>11.2&nbsp;&nbsp;The test suite and CI</h2>
+<p>The suite has <b>{{git.tests|raw}} tests in {{git.test_modules|raw}} modules</b>. Behavioural tests cover the matrix in the roadmap: the seal raises from every caller; the manifest hash matches the config; the loader rejects labels outside {0,&nbsp;1}; teacher B selection never selects on accuracy; a KD student refuses a mismatched cache; INT8 size stays at or under 325&nbsp;KB; and so on. <code>make ci</code> runs <code>ruff check</code>, <code>ruff format --check</code>, <code>mypy --strict</code> on metrics and losses, the full pytest suite with coverage floors (100% on <code>src/metrics/</code>, 90% on <code>src/losses/</code>, 70% elsewhere), the unsourced-number check, and the determinism scripts. Nothing merges to <code>main</code> red.</p>
+
+<h2>11.3&nbsp;&nbsp;Gates</h2>
+<p>Each phase ends with a gate command whose exit code decides the phase: <code>make p0</code> through <code>make p5-gate</code>. A passing gate is tagged (<code>phase-0-green</code> exists). A failing gate is recorded, as Gate 1's was, and never edited into a pass.</p>
+
+<h2>11.4&nbsp;&nbsp;The leak audit</h2>
+<p>When C3's calibration gap first appeared, the stop-and-ask rule was triggered: "a large ECE improvement at no accuracy cost is more likely a train/eval leak than a finding". An independent audit script (<code>results/diagnostics/c3_leak_audit.py</code>) then checked:</p>
+<ul>
+<li>stored labels equal manifest labels for every evaluated artifact and split;</li>
+<li>accuracy and ECE recomputed independently from saved predictions match the reported values;</li>
+<li>the C1 and C3 INT8 files differ;</li>
+<li>both teachers' logit caches cover exactly the training records, all from the training split;</li>
+<li>training and validation shards are disjoint;</li>
+<li>there are zero exact-duplicate images between training and Wake Vision validation, and between training and VWW test.</li>
+</ul>
+<p>It returned <code>AUDIT_OK</code>. The gap also holds on VWW test, which no selection step ever read.</p>
+
+<h2>11.5&nbsp;&nbsp;Checks on this document</h2>
+<p>This report is generated, so its own correctness is testable. Every analysis value is recomputed from saved predictions and cross-checked against the result files ({{checked|int}} checks, largest discrepancy {{worst|f6}}, at float32 storage rounding). The in-definition frame rebuilt for the analysis must have the size recorded when the teachers were selected. The build asserts the {{n_claims|raw}} directional statements listed in Appendix&nbsp;D, and stops if any no longer holds.</p>
+
+<!-- ============================ 12 ============================ -->
+<h1 class="ch" id="c12">12&nbsp;&nbsp;Demonstration Application</h1>
+<p>A native-Windows Streamlit application in <code>demo/</code> presents the project to a non-specialist audience. It has its own lockfile and depends only on the TFLite runtime, NumPy and Pillow, so it needs neither TensorFlow nor WSL. Every model runs as TFLite: INT8 students as exported, and FP32 models converted by the asset builder, with the teacher checked against its Keras self. Every displayed metric is copied by the builder from <code>results/*.json</code> or computed from the evaluators' per-image predictions. The difference between the live path's image resize and the evaluated resize is bounded by the demo's own tests.</p>
+<ul>
+<li><b>Overview</b>: the question, the pipeline, and the headline comparison.</li>
+<li><b>Dataset</b>: example images and labelled errors, including the label-definition issue.</li>
+<li><b>Models</b>: the model table with seed ranges, latency, reliability and ROC charts.</li>
+<li><b>Try it</b>: upload an image or use the camera; every model's <i>p</i>(person) and latency are shown side by side.</li>
+</ul>
+<div class="two">
+<figure><img src="figures/demo_overview.png" alt="Demo overview"><figcaption><b>Figure 12.1.</b> Overview page.</figcaption></figure>
+<figure><img src="figures/demo_try_it.png" alt="Demo try it"><figcaption><b>Figure 12.2.</b> Try it: one image, every model.</figcaption></figure>
+</div>
+<figure><img src="figures/demo_models.png" class="half" alt="Demo models"><figcaption><b>Figure 12.3.</b> Models page with seed ranges.</figcaption></figure>
+<p>The demo is first on the roadmap's cut list. It is not a paper dependency, and it reports CPU latency, not microcontroller latency.</p>
+
+<!-- ============================ 13 ============================ -->
+<h1 class="ch" id="c13">13&nbsp;&nbsp;Project Management and Process</h1>
+<h2>13.1&nbsp;&nbsp;Phases and gates</h2>
+<div class="tblock"><div class="tcap"><b>Table 13.1.</b> The build sequence. Positions, not dates: a gap in activity pauses the sequence.</div>
+<table><thead><tr><th>Phase</th><th>Content</th><th>Gate</th><th>Status</th></tr></thead><tbody>
+<tr><td>P0</td><td>Scaffolding, environment, data fetch, manifest + hash lock, seal, subgroup audit, evidential head op support</td><td>manifest, seal, op support, audit, arithmetic, determinism</td><td><b>Green</b>, tagged <code>phase-0-green</code></td></tr>
+<tr><td>P1</td><td>Loader, augmentation, student, training, FP32 baseline, INT8 export, VWW test, evaluation</td><td>FP32 VWW floor, INT8 drop, size</td><td>Closed by decision; <b>Gate 1 failed</b> (floor), on record</td></tr>
+<tr><td>P2</td><td>Teachers A and B, logit caches, focal loss, KD, τ/λ sweep, Gate 2</td><td>selection frame, teacher separation, KD beats baseline, cache integrity</td><td>In progress: 2 of 3 seeds for teachers, C1 and C3; sweep open</td></tr>
+<tr><td>P3</td><td>Evidential loss, metrics completion, trained INT8 range diagnostic</td><td>no evidence collapse, AURC improves, ΔECE logged</td><td>Not started (metrics resequenced and done early)</td></tr>
+<tr><td>P4</td><td>Full grid sweep, three exports per checkpoint, paper sections 1–3</td><td>all runs with commit SHAs</td><td>Not started</td></tr>
+<tr><td>P5</td><td>Unseal test once, evaluate all artifacts, Tables 1–3</td><td>deltas vs seed spread, ≥2 binnings, per-axis only</td><td>Not started; test sealed</td></tr>
+<tr><td>P6</td><td>Reliability diagrams, discussion, definition of done</td><td>—</td><td>Not started</td></tr>
+</tbody></table></div>
+<p>Work that needed neither data nor TensorFlow was deliberately pulled forward while the dataset download blocked P0: the ECE, proper-score and risk–coverage metrics, temperature scaling, the results collector, and an ECE regression fixture. That resequence is recorded in the ledger, and task ids keep their original phase.</p>
+
+<h2>13.2&nbsp;&nbsp;Decision records and the ledger</h2>
+<p>Every choice that changes what is measured, and many that do not, is an entry in the append-only <code>docs/DECISIONS.md</code>: {{git.adrs|raw}} entries so far, indexed in Appendix&nbsp;C. Each entry states the decision, who made it (the user, or the agent under delegated authority for conventions), its evidence, and what it invalidates. <code>docs/STATE.md</code> is the session-to-session handoff contract: current phase, checkboxes with commit SHAs, gate evidence, and the next action.</p>
+
+<h2>13.3&nbsp;&nbsp;Stop-and-ask events</h2>
+<p>The roadmap lists conditions under which work halts for a human decision. Several fired:</p>
+<ul>
+<li><b>The §5.2 training subsample decision.</b> Resolved by the user: no subsampling within the {{count.train|int}}-image frame.</li>
+<li><b>Gate 1 failed.</b> The user chose to close P1 on diagnostic evidence rather than change the threshold, and to adopt the in-definition frame for all selection.</li>
+<li><b>A result that looked too good (C3).</b> The user chose the leak audit, which came back clean, and then a second seed, which repeated the direction.</li>
+</ul>
+
+<h2>13.4&nbsp;&nbsp;Risk register and cut order</h2>
+<div class="tblock"><div class="tcap"><b>Table 13.2.</b> Main risks and how they played out.</div>
+<table><thead><tr><th>Risk</th><th>Mitigation</th><th>Outcome so far</th></tr></thead><tbody>
+<tr><td>Silent data-pipeline bug surfacing late</td><td>hashed manifest, arithmetic checks, dumped batch, Gate 1</td><td>Gate 1 surfaced a label-definition shift at P1, not P5</td></tr>
+<tr><td>Scope creep</td><td>locked scope, ADRs, an ideas file</td><td>held</td></tr>
+<tr><td>INT8 destroys calibration</td><td>QAT fallback; both variants reported</td><td>not observed for softmax students; saturation found</td></tr>
+<tr><td>Evidential loss unstable</td><td>ReLU evidence, annealed KL, reference implementation</td><td>pending (P3)</td></tr>
+<tr><td>Seed variance masks the effect</td><td>3 seeds, cut cells before seeds</td><td>direction stable across two seeds; magnitude varies</td></tr>
+<tr><td>Teacher B indistinguishable from A</td><td>γ sweep, stop-and-ask</td><td>B differs from A, but in sign of miscalibration, not lower ECE</td></tr>
+<tr><td>Memory limits (8 GB GPU, capped WSL)</td><td>accumulation, per-module CI processes</td><td>one VM shutdown, recovered by byte-identical resume</td></tr>
+</tbody></table></div>
+<p>If compute runs short, the cut order is fixed: the demo first, then ablations outside the grid, then the age sub-axis, then cells C2 and C3, and seeds last. The shift evaluation, the INT8 comparison and the <code>full_int8</code> variant are never cut.</p>
+
+<!-- ============================ 14 ============================ -->
+<h1 class="ch" id="c14">14&nbsp;&nbsp;Limitations and Threats to Validity</h1>
+<h2>14.1&nbsp;&nbsp;Statistical</h2>
+<ul>
+<li><b>Two seeds per cell, one for the baseline.</b> Ranges are described, not tested. At two teacher seeds per objective, teacher-axis claims are descriptive only: complete rank separation at 2 vs 2 has a permutation p of 1/6.</li>
+<li><b>ECE estimator bias.</b> Mitigated with four binnings, two forms, proper scores and a measured noise floor, but not de-biased.</li>
+</ul>
+<h2>14.2&nbsp;&nbsp;Internal validity</h2>
+<ul>
+<li><b>Provisional τ and λ.</b> Results that enter the paper will use the swept values or be rerun.</li>
+<li><b>Shortened teacher schedule.</b> 10 epochs, sized to the available compute; teachers will be rerun on the paper recipe or the reason recorded.</li>
+<li><b>Teacher B selection is a hard cut.</b> At seed 1 the lowest-ECE epoch missed the floor by {{h.b1_best_shortfall|f4}}. A slightly different cut would select a different teacher.</li>
+<li><b>One focal γ.</b> The recipe, not focal loss in general, is what was compared.</li>
+<li><b>Single-view logit cache</b> (Table&nbsp;7.4).</li>
+<li><b>Post-hoc analyses.</b> The frame decomposition and temperature scaling were run after the main results were seen. The frame itself was defined before any teacher trained.</li>
+</ul>
+<h2>14.3&nbsp;&nbsp;External validity</h2>
+<ul>
+<li><b>One architecture pair and one task.</b> Nothing here is claimed for other students, teachers or tasks.</li>
+<li><b>Label-definition shift.</b> Wake Vision validation partly measures it. The in-definition frame controls for it only approximately, because the frame is built from tags, not person boxes.</li>
+<li><b>Latency on a laptop CPU,</b> not a microcontroller.</li>
+<li><b><code>train_quality</code> has no subgroup tags,</b> so the training frame's subgroup representativeness cannot be checked.</li>
+</ul>
+
+<!-- ============================ 15 ============================ -->
+<h1 class="ch" id="c15">15&nbsp;&nbsp;Future Work</h1>
+<ol>
+<li><b>Task 2.8, the τ/λ sweep:</b> τ ∈ {2,&nbsp;4} × λ ∈ {0.5,&nbsp;0.7} on C1 seed 1, selected on validation NLL (never ECE), then fixed across all four cells.</li>
+<li><b>Seed 3</b> for both teachers and C1/C3, and the Gate 2 run. If Teacher B still does not separate, the pre-registered γ sweep follows.</li>
+<li><b>P3, the evidential head:</b> the EDL loss from a tested reference implementation, KD to α/S, collapse monitoring, and the trained <code>full_int8</code> versus <code>boundary_int8</code> diagnostic. This is the question the softmax results leave open: can a single-pass head carry <i>instance-level</i> uncertainty through distillation and INT8, where softmax carries only a global scale?</li>
+<li><b>P4 and P5:</b> the full grid with three exports per checkpoint (clean and shift-mixed representative sets), then a single unsealing of Wake Vision test for per-axis shift evaluation, with restricted metrics on thin slices.</li>
+<li><b>Pre-register test reporting</b> as two results, full test and an in-definition slice, while test is still sealed.</li>
+<li><b>Temperature scaling as a deployment baseline in every table,</b> at matched operating points, alongside MC Dropout.</li>
+</ol>
+
+<!-- ============================ 16 ============================ -->
+<h1 class="ch" id="c16">16&nbsp;&nbsp;Conclusion</h1>
+<p>The project set out to measure something TinyML benchmarks leave out: whether a tiny, distilled, quantized detector's confidence is still honest. Its main deliverables so far are a pipeline in which every number can be rerun from a config and a seed, and a measurement protocol whose rules were fixed before the quantities they govern were seen. The first results, from two paired seeds on the softmax half of the grid, are clear in direction and narrow in meaning. INT8 quantization costs little calibration on average, but it penalises over-sharp students through output saturation. A calibration-aware, underconfident teacher yields a less overconfident student. What transfers is a global confidence scale, which one post-hoc temperature recovers. In a sentence, <b>the student inherits its teacher's sharpness, not its knowledge of what it does not know.</b> Whether an evidential head can carry the second thing through distillation and INT8 is what the rest of the grid is built to answer.</p>
+
+<!-- ============================ Appendices ============================ -->
+<h1 class="ch" id="apx">Appendices</h1>
+<h2>A&nbsp;&nbsp;Reproducing the results</h2>
+<pre># inside WSL, from the repository root
+source scripts/env.sh                      # venv + TF cuSOLVER workaround
+bash scripts/fetch_shards.sh               # resumable, SHA-256 verified
+make manifest &amp;&amp; make audit-subgroups      # manifest is hash-locked; audit must reproduce counts
+make p0                                    # Gate 0
+make train-baseline &amp;&amp; make p1-gate        # baseline + Gate 1 (failed on record)
+make train-teacher &amp;&amp; make eval-teacher    # Teacher A, seed 1 (CE, best frame accuracy)
+make train-teacher-b &amp;&amp; make eval-teacher-b  # Teacher B, seed 1 (focal, lowest frame ECE)
+python -m src.train_teacher --cell teacher_a --objective ce --seed 2      # seed 2, same recipe
+python -m src.train_teacher --cell teacher_b --objective focal --seed 2
+bash scripts/run_kd_chain.sh c1 teacher_a_s1_fp32   # cache, KD train, export, evaluate
+bash scripts/run_kd_chain.sh c3 teacher_b_s1_fp32
+make ci                                    # lint, types, tests, coverage, number check, determinism
+
+# documents (Windows Python with numpy + matplotlib; no TensorFlow needed)
+python scripts/report_analysis.py   # slices, bootstrap, temperature scaling -> results/diagnostics/
+python scripts/report_figures.py    # figures -> artifacts/report/figures/
+python scripts/build_report.py      # paper + this report -> artifacts/report/*.html, *.pdf</pre>
+<h2>B&nbsp;&nbsp;Complete paired-bootstrap results</h2>
+<div class="tblock"><div class="tcap"><b>Table B.1.</b> Every paired comparison, INT8 and FP32 ({{a.provenance.bootstrap.resamples|int}} resamples). Bold: the 95% interval excludes zero. ECE<sub>PC</sub> uses 15 equal-width bins here.</div>{{tbl.boot_all|raw}}</div>
+<h2>C&nbsp;&nbsp;Decision record index</h2>
+<p>Headings of every entry in <code>docs/DECISIONS.md</code>, verbatim, in order.</p>
+{{adr|raw}}
+<h2>D&nbsp;&nbsp;Claims asserted at build time</h2>
+<p>Each statement below is checked against the data by <code>scripts/build_report.py</code> before this document is rendered.</p>
+{{claims|raw}}
+<h2>E&nbsp;&nbsp;Artifact provenance</h2>
+<div class="tblock"><div class="tcap"><b>Table E.1.</b> The git commit each evaluated artifact was produced at (from its result file).</div>{{tbl.provenance|raw}}</div>
+<h2>F&nbsp;&nbsp;Glossary</h2>
+<table><tbody>
+<tr><td><b>ECE<sub>TL</sub> / ECE<sub>PC</sub></b></td><td>Top-label / positive-class expected calibration error (adaptive, 15 bins unless stated).</td></tr>
+<tr><td><b>NLL, Brier</b></td><td>Negative log-likelihood and mean squared probability error; proper scoring rules.</td></tr>
+<tr><td><b>AURC, e-AURC</b></td><td>Area under the risk–coverage curve, and its excess over a perfect ranking.</td></tr>
+<tr><td><b>KD, τ, λ</b></td><td>Knowledge distillation, its temperature, and the weight of the distillation term.</td></tr>
+<tr><td><b>PTQ, INT8</b></td><td>Post-training quantization to 8-bit integers.</td></tr>
+<tr><td><b>full_int8 / boundary_int8</b></td><td>Evidential-head export with the whole head quantized / with α/S on the host in float.</td></tr>
+<tr><td><b>In-definition frame</b></td><td>Validation negatives plus near- and medium-distance positives; the model-selection set.</td></tr>
+<tr><td><b>Sharpness profile</b></td><td>How close a model's probabilities sit to 0 and 1; what softmax distillation can transfer.</td></tr>
+<tr><td><b>TFLM arena</b></td><td>The working memory the TFLite Micro interpreter needs to run a model.</td></tr>
+<tr><td><b>ADR</b></td><td>Architecture decision record, an entry in <code>docs/DECISIONS.md</code>.</td></tr>
+</tbody></table>
+</body></html>

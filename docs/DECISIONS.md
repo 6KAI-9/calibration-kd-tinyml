@@ -1379,3 +1379,31 @@ now runs one pytest process per `tests/test_*.py` with `--cov-append`. Every tes
 coverage is still combined. A module whose tests are all `heavy` (pytest exit 5) is not a failure.
 The heavy set, the 100% metrics coverage gate and the determinism checks are unchanged
 (`tests/test_make_ci.py`). Invalidates: nothing (no test is skipped or narrowed).
+
+---
+
+## 2026-11-12 — Generated paper and project report; document tooling outside the lockfile (convention, §17; flagged)
+
+The user asked for a full project report and a research paper. Both are **generated**: prose templates
+in `paper/templates/*.html` hold placeholders only, and `scripts/build_report.py` fills them from
+`results/*.json`, `results/diagnostics/*.json`, training histories and the schema, then prints PDFs with
+headless Edge to `artifacts/report/` (git-ignored, regenerated on demand). The templates are not `.md`
+or `.tex`, so `check_unsourced_numbers.py` does not scan them; the same rule is enforced by
+construction instead: the builder raises on an unresolved placeholder, cross-checks every recomputed
+value against `results/*.json` (accuracy and N exact; ECE, NLL and Brier within float32 storage
+rounding, worst case printed in the report), and asserts each directional sentence in the prose
+(`check_claims`). Two drafted sentences failed those assertions and were corrected before rendering.
+
+`scripts/report_analysis.py` (POST-HOC DIAGNOSTIC, not a gate input) writes
+`results/diagnostics/report_analysis.json` from saved predictions: validation slices, paired bootstrap
+intervals, FP32 -> INT8 agreement, and temperature scaling fitted on the in-definition frame and scored
+on VWW test. It reads no sealed split. Its frame rule is inlined (the `src.data.frames` import chain
+needs polars) and checked against the recorded `frame_n`.
+
+**Dependency note.** The document scripts need numpy, pyyaml and **matplotlib** (figures only). They
+run on the host Python, outside `uv.lock`; nothing in `src/` imports matplotlib, so the locked training
+environment is unchanged. Justification: figures for documents, not part of any measured pipeline.
+
+**Findings the paper reports as post-hoc and descriptive (two seeds):** inside the in-definition frame
+the C3 − C1 top-label ECE interval contains zero on both seeds; outside it, it does not; temperature
+scaling fitted on the frame leaves C1's VWW top-label ECE at or below C3's. Invalidates: nothing.
