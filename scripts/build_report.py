@@ -74,6 +74,9 @@ def check_claims(c: dict[str, Any]) -> list[str]:
     ts = a["temperature"]
     seeds = (1, 2)
 
+    def ext(art: str) -> float:
+        return float(a["overall"][art]["wv_validation"]["frac_extreme"])
+
     def gap(art: str, where: str) -> float:
         if where == "frame":
             return float(a["slices"][art]["frame"]["gap"])
@@ -160,6 +163,57 @@ def check_claims(c: dict[str, Any]) -> list[str]:
             == 0
             < r[f"c1_s{s}_int8_cleanrep"]["val"]["nll_clipped"]
             for s in seeds
+        ),
+        "INT8 softmax outputs never reach 1; saturation is at exactly zero (all students)": all(
+            a["overall"][f"{st}_int8_cleanrep"][sp]["p_max"] < 1
+            for st in d["q"]
+            for sp in ("wv_validation", "vww_test")
+        ),
+        "C1 s2 saturated-wrong outputs add more NLL than its whole INT8 NLL increase (val)": a[
+            "int8_agreement"
+        ]["c1_s2"]["wv_validation"]["saturated_wrong_nll"]
+        > d["q"]["c1_s2"]["val"]["nll"]
+        > 0,
+        "Neither C3 INT8 student saturates any output, on either set": all(
+            a["int8_agreement"][f"c3_s{s}"][sp]["saturated"] == 0
+            for s in seeds
+            for sp in ("wv_validation", "vww_test")
+        ),
+        "Share of near-certain outputs: Teacher A > Teacher B and C1 > C3, both seeds (val)": all(
+            ext(f"teacher_a_s{s}_fp32") > ext(f"teacher_b_s{s}_fp32")
+            and ext(f"c1_s{s}_int8_cleanrep") > ext(f"c3_s{s}_int8_cleanrep")
+            for s in seeds
+        ),
+        "Near-certain share: C1 above the baseline, C3 below it (INT8, both seeds, val)": all(
+            ext(f"c1_s{s}_int8_cleanrep")
+            > ext("baseline_s1_int8_cleanrep")
+            > ext(f"c3_s{s}_int8_cleanrep")
+            for s in seeds
+        ),
+        "After temperature scaling, Teacher B's VWW ECE_TL within half a point of A's": all(
+            abs(
+                ts[f"teacher_b_s{s}_fp32"]["vww_after"]["ece_tl"]
+                - ts[f"teacher_a_s{s}_fp32"]["vww_after"]["ece_tl"]
+            )
+            < 0.005
+            for s in seeds
+        ),
+        "Every artifact under-calls persons on validation (mean p below the base rate)": all(
+            o["wv_validation"]["mean_p"] < o["wv_validation"]["base_rate"]
+            for o in a["overall"].values()
+        ),
+        "Cache mismatch: seed 2 flips fewer views than seed 1, for both teachers": all(
+            c["cm"][f"teacher_{t}_s2_fp32"]["flip_rate"]
+            < c["cm"][f"teacher_{t}_s1_fp32"]["flip_rate"]
+            for t in ("a", "b")
+        ),
+        "Cache mismatch: Teacher B's KL at tau below Teacher A's, both seeds": all(
+            c["cm"][f"teacher_b_s{s}_fp32"]["mean_kl_tau"]
+            < c["cm"][f"teacher_a_s{s}_fp32"]["mean_kl_tau"]
+            for s in seeds
+        ),
+        "Each INT8 student uses more than half of the 325 KB reference size": all(
+            r[f"{st}_int8_cleanrep"]["val"]["size_kb"] > 325 / 2 for st in d["q"]
         ),
         "C1 seed 2 has the largest INT8 NLL increase of any student on val": max(
             d["q"], key=lambda st: d["q"][st]["val"]["nll"]
@@ -314,7 +368,7 @@ def main() -> int:
         if src.exists():
             shutil.copyfile(src, figures / name)
     css = (TEMPLATES / "base.css").read_text(encoding="utf-8")
-    for doc in ("paper", "project_report"):
+    for doc in ("paper", "project_report", "full_paper"):
         parts = sorted(TEMPLATES.glob(f"{doc}*.html"))
         text = "\n".join(p.read_text(encoding="utf-8") for p in parts)
         page = render(text.replace("/*CSS*/", css), ctx)

@@ -79,6 +79,9 @@ def scores(p: np.ndarray, y: np.ndarray) -> dict[str, float]:
         "ece_pc": ece["positive_class_adaptive15"],
         "nll": loss.value,
         "brier": brier(p, y),
+        "p_min": float(p.min()),
+        "p_max": float(p.max()),
+        "frac_extreme": float(np.mean((p < 0.02) | (p > 0.98))),
     }
 
 
@@ -200,10 +203,17 @@ def int8_agreement(student: str, split: str) -> dict[str, float]:
     pq, yq = load(f"{student}_int8_cleanrep", split)
     if not np.array_equal(yf, yq):
         raise ValueError(f"{student} label mismatch on {split}")
+    saturated = (pq == 0.0) | (pq == 1.0)
+    wrong = (pq > 0.5).astype(np.int64) != yq
     return {
         "flip_rate": float(np.mean((pf > 0.5) != (pq > 0.5))),
         "mean_abs_dp": float(np.mean(np.abs(pf - pq))),
         "max_abs_dp": float(np.max(np.abs(pf - pq))),
+        "saturated": int(np.sum(saturated)),
+        "saturated_wrong": int(np.sum(saturated & wrong)),
+        "saturated_wrong_nll": float(
+            -np.log(EPS) * np.sum(saturated & wrong) / len(yq)
+        ),
     }
 
 

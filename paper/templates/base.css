@@ -95,3 +95,27 @@ body.report .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
 body.report figure img.col { width: 62%; }
 body.paper .rng { display: inline; margin-left: 3px; font-size: 0.86em; }
 body.paper .tblock table td { white-space: nowrap; }
+
+/* ---------- full-length paper: single column, one section per page ---------- */
+body.longpaper { font-size: 11pt; line-height: 1.5; }
+body.longpaper .titlepage { break-after: page; padding-top: 14mm; }
+body.longpaper .titlepage h1 { font-size: 22pt; line-height: 1.2; text-align: center; margin: 0 0 14px; }
+body.longpaper .titlepage .authors { text-align: center; font-size: 12pt; }
+body.longpaper .titlepage .affil { text-align: center; font-size: 10pt; color: var(--ink2); margin-bottom: 18px; }
+body.longpaper .abstract { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  padding: 10px 6px; font-size: 10.2pt; }
+body.longpaper .abstract b.h { display: block; text-align: center; letter-spacing: 0.08em;
+  text-transform: uppercase; font-size: 9.5pt; margin-bottom: 4px; }
+body.longpaper .keywords { font-size: 9.5pt; color: var(--ink2); margin-top: 8px; }
+body.longpaper .toc { break-after: page; }
+body.longpaper .toc ol { line-height: 1.75; } body.longpaper .toc ol ol { font-size: 0.92em; line-height: 1.5; }
+body.longpaper h2.sec { font-size: 17pt; break-before: page; border-bottom: 1.3px solid var(--ink);
+  padding-bottom: 5px; margin: 0 0 0.6em; }
+body.longpaper h3 { font-size: 12.5pt; margin: 1.1em 0 0.35em; }
+body.longpaper h4 { font-size: 11pt; margin: 0.9em 0 0.25em; font-style: italic; }
+body.longpaper ul, body.longpaper ol { padding-left: 1.4em; margin: 0.2em 0 0.7em; }
+body.longpaper li { margin-bottom: 0.25em; }
+body.longpaper figure img.col { width: 62%; } body.longpaper figure img.mid { width: 78%; }
+body.longpaper table { font-size: 0.78em; }
+body.longpaper .hyp { border-left: 3px solid var(--accent); background: #f2f6fb; padding: 6px 10px;
+  margin: 0.6em 0; break-inside: avoid; }

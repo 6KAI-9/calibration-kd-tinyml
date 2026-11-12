@@ -1,0 +1,115 @@
+<!-- ========================= 3 ========================= -->
+<h2 class="sec">3&nbsp;&nbsp;Problem Formulation</h2>
+<h3>3.1&nbsp;&nbsp;Setting and notation</h3>
+<p>Each input image <i>x</i> has a binary label <i>y</i>&nbsp;∈&nbsp;{0,&nbsp;1}, where 1 means a person is present. A model outputs <i>p</i>&nbsp;=&nbsp;<i>p</i>(<i>y</i>&nbsp;=&nbsp;1&nbsp;|&nbsp;<i>x</i>). It predicts ŷ&nbsp;=&nbsp;1 iff <i>p</i> exceeds one half, and an exact tie predicts "no person". For a softmax student, <i>p</i> is the second component of a two-way softmax over logits <i>z</i>. For its INT8 version, <i>p</i> is the dequantized integer output. The <b>top-label confidence</b> is <i>c</i>&nbsp;=&nbsp;max(<i>p</i>,&nbsp;1&nbsp;−&nbsp;<i>p</i>), and correctness is <i>k</i>&nbsp;=&nbsp;𝟙[ŷ&nbsp;=&nbsp;<i>y</i>].</p>
+
+<h3>3.2&nbsp;&nbsp;Calibration error</h3>
+<p>Given a score <i>u</i> and an outcome <i>o</i>, partition the evaluation set into bins <i>B</i><sub>1</sub>,&nbsp;…,&nbsp;<i>B<sub>M</sub></i> by the score:</p>
+<div class="eq">ECE(<i>u</i>, <i>o</i>) = Σ<sub><i>m</i>=1..<i>M</i></sub> (|<i>B<sub>m</sub></i>| / <i>N</i>) · | (1/|<i>B<sub>m</sub></i>|) Σ<sub><i>i</i>∈<i>B<sub>m</sub></i></sub> <i>u<sub>i</sub></i> − (1/|<i>B<sub>m</sub></i>|) Σ<sub><i>i</i>∈<i>B<sub>m</sub></i></sub> <i>o<sub>i</sub></i> | <span class="no">(1)</span></div>
+<p>Two formulations are used throughout:</p>
+<ul>
+<li><b>Top-label ECE</b> (ECE<sub>TL</sub>): <i>u</i>&nbsp;=&nbsp;<i>c</i>, <i>o</i>&nbsp;=&nbsp;<i>k</i>. "When the model says it is <i>c</i> sure of its answer, is it right a fraction <i>c</i> of the time?" This is the headline form.</li>
+<li><b>Positive-class ECE</b> (ECE<sub>PC</sub>): <i>u</i>&nbsp;=&nbsp;<i>p</i>, <i>o</i>&nbsp;=&nbsp;<i>y</i>. "When the model says <i>p</i>(person)&nbsp;=&nbsp;<i>q</i>, is a fraction <i>q</i> of those images persons?"</li>
+</ul>
+<p>The two can disagree sharply. Consider a model that systematically under-calls persons, so that its <i>p</i> is too low everywhere. Its top-label confidence can still be roughly right on average, because over-confident "no person" calls and under-confident "person" calls partly cancel. Its positive-class ECE will expose the bias. Section&nbsp;5.9 shows a case where the two forms rank the same pair of models in opposite orders.</p>
+<p>Binning: <b>equal-width</b> bins over [0,&nbsp;1] with <i>M</i>&nbsp;∈&nbsp;{10,&nbsp;15,&nbsp;20}, and <b>adaptive</b> equal-mass bins with <i>M</i>&nbsp;=&nbsp;15, where tied scores are always kept in one bin. Unless stated otherwise, ECE<sub>TL</sub> and ECE<sub>PC</sub> denote the adaptive-15 variants.</p>
+
+<h3>3.3&nbsp;&nbsp;Proper scoring rules</h3>
+<p>The <b>negative log-likelihood</b> is NLL&nbsp;=&nbsp;−(1/<i>N</i>)&nbsp;Σ&nbsp;log&nbsp;<i>q<sub>i</sub></i>, where <i>q<sub>i</sub></i> is the probability assigned to the true class, clipped to [ε,&nbsp;1&nbsp;−&nbsp;ε] with ε&nbsp;=&nbsp;10<sup>−12</sup>. The number of clipped samples is reported for every artifact. Clipping matters for INT8 models, whose output can be exactly zero: a person scored at <i>p</i>&nbsp;=&nbsp;0 contributes −log&nbsp;ε to the sum. The <b>Brier score</b> is the binary positive-class form, (1/<i>N</i>)&nbsp;Σ&nbsp;(<i>p<sub>i</sub></i>&nbsp;−&nbsp;<i>y<sub>i</sub></i>)<sup>2</sup>. Both are strictly proper, so neither can be improved by misreporting confidence, and neither depends on a binning choice.</p>
+
+<h3>3.4&nbsp;&nbsp;Selective prediction</h3>
+<p>Calibration asks whether the confidence <i>level</i> is right. A deployed detector also needs confidence to <i>rank</i> its errors, so that deferring the least confident inputs removes the most mistakes. Sort the evaluation set by <i>c</i>, descending. For each coverage level κ, accept the most confident fraction κ and measure the error rate among the accepted inputs. This risk–coverage curve&nbsp;[22] summarises as its area (AURC). Excess AURC (e-AURC) subtracts the AURC of an oracle ranking with the same number of errors, which separates ranking quality from error rate.</p>
+
+<h3>3.5&nbsp;&nbsp;Confidence gap and sharpness</h3>
+<p>We summarise the <i>direction</i> of miscalibration by the confidence gap, mean <i>c</i> minus accuracy. A positive gap means overconfidence and a negative gap underconfidence. We call the distribution of <i>p</i> over a dataset a model's <b>sharpness profile</b>, and summarise it by the share of outputs within 0.02 of either end. A sharp model piles mass near 0 and 1; a soft one keeps it in the interior.</p>
+
+<h3>3.6&nbsp;&nbsp;What "calibration transfer" means</h3>
+<p>Our teachers are softmax models. They have no evidence, posterior or other uncertainty representation to transfer, only a probability vector. <b>Calibration transfer here means transferring the sharpness profile of the teacher's probabilities, not its uncertainty representation.</b> We state this before the results so that the results cannot be read as more than it. The open question for the pending evidential cells is whether a student whose head <i>does</i> represent uncertainty inherits anything more.</p>
+
+<h3>3.7&nbsp;&nbsp;Research questions</h3>
+<div class="hyp"><b>RQ1 — Quantization.</b> How much does post-training INT8 quantization change a distilled student's calibration, and by what mechanism?</div>
+<div class="hyp"><b>RQ2 — Teacher axis.</b> Does a teacher trained and selected with a calibration-aware recipe produce a better-calibrated student than a cross-entropy teacher selected on accuracy?</div>
+<div class="hyp"><b>RQ3 — Decomposition (post-hoc).</b> Where in the input distribution does any teacher-axis difference live, and is it instance-level or a global scale?</div>
+<div class="hyp"><b>RQ4 — Head axis and shift (pending).</b> Does an evidential head distilled through its expected probability inherit more than sharpness, and do these differences hold under lighting, distance and depiction shift on the sealed test split?</div>
+
+<!-- ========================= 4 ========================= -->
+<h2 class="sec">4&nbsp;&nbsp;Experimental Design</h2>
+<h3>4.1&nbsp;&nbsp;The grid</h3>
+<div class="tblock"><div class="tcap"><b>Table 1.</b> The full 2×2 design. All four cells are distilled; there is no non-distilled arm. The baseline student is a sanity reference, not a cell.</div>
+<table><thead><tr><th>Cell</th><th>Teacher recipe</th><th>Student head</th><th>Isolates</th><th>In this paper</th></tr></thead><tbody>
+<tr><td>C1</td><td>Cross-entropy, best-accuracy checkpoint</td><td>Softmax</td><td>reference</td><td>yes, 2 seeds</td></tr>
+<tr><td>C2</td><td>Cross-entropy, best-accuracy checkpoint</td><td>Evidential</td><td>the head</td><td>pending</td></tr>
+<tr><td>C3</td><td>Focal, lowest-ECE checkpoint under an accuracy floor</td><td>Softmax</td><td>the teacher</td><td>yes, 2 seeds</td></tr>
+<tr><td>C4</td><td>Focal, lowest-ECE checkpoint under an accuracy floor</td><td>Evidential</td><td>proposed</td><td>pending</td></tr>
+</tbody></table></div>
+<p>Each cell is specified for FP32 and two INT8 head variants, on clean and shifted data, over three paired seeds. For evidential students the two INT8 variants are <code>full_int8</code>, where the whole head is quantized and which is the honest deployed artifact, and <code>boundary_int8</code>, where the graph ends at the evidence and the normalisation runs in float on the host. Softmax students have one INT8 artifact. The teacher axis is a <b>recipe</b>, loss plus selection rule, and we never attribute a gap between C1 and C3 to focal loss alone.</p>
+<figure><div class="pipeline">
+<div class="box"><b>Data</b>{{count.train|int}} training images, SHA-256-locked manifest</div><div class="arr">→</div>
+<div class="box"><b>Teachers</b>ResNet-50; A: CE, best acc; B: focal γ={{cfg.teacher.focal_gamma|f0}}, lowest ECE</div><div class="arr">→</div>
+<div class="box"><b>Logit cache</b>per teacher, hashed, bound to the student</div><div class="arr">→</div>
+<div class="box"><b>KD student</b>MobileNetV1 ×0.25 @ {{cfg.data.student_res|int}}, τ={{h.kd.temperature|f0}}, λ={{h.kd.lambda_kd|f1}}</div><div class="arr">→</div>
+<div class="box"><b>INT8 PTQ</b>TFLite, int8 I/O, {{cfg.quant.rep_samples|int}} rep images</div><div class="arr">→</div>
+<div class="box"><b>Evaluate</b>WV validation, VWW test; WV test sealed</div>
+</div><figcaption><b>Figure 1.</b> The measured path. Calibration can change at every arrow. Every artifact records the manifest hash, git commit and TF version, and every downstream stage refuses an upstream artifact whose hash does not match.</figcaption></figure>
+
+<h3>4.2&nbsp;&nbsp;Data</h3>
+<p><b>Training.</b> Wake Vision <code>train_quality</code>&nbsp;[21]. Its lower label-error rate matters more for calibration than for accuracy. A label-noise rate is, to first order, a ceiling on how confident a calibrated model can honestly be, and wrong labels push a model towards hedging on clean inputs. The noisier <code>train_large</code> split is therefore excluded outright. Our frame is the first two parts of the public parquet mirror, {{count.train|int}} images, used without further subsampling. Every shard was verified against the mirror's checksums, and a frame check confirmed that label and depiction rates are homogeneous across shards.</p>
+<p><b>Validation.</b> The full Wake Vision validation split, {{count.val|int}} images, human-relabelled and carrying the fine-grained tags.</p>
+<p><b>Anchor test set.</b> VWW minival&nbsp;[20], rebuilt from COCO&nbsp;2014 with VWW's 0.5% person-area rule using TensorFlow's reference script. We remove the {{count.vww_excluded|int}} images whose Flickr ids also appear in our training frame, leaving {{count.vww_n|int}} of {{count.minival|int}}. No selection or fitting step in this study ever reads VWW test.</p>
+<p><b>Sealed test set.</b> The Wake Vision test split is sealed in code. The loader raises on any request for it, or for its subgroup slices, from every caller. One committed flag, set by one tagged commit, will open it for the final shift evaluation; no other path exists.</p>
+<p>All records are addressed through one manifest, which lists shard, row, label and tags for every record. Its SHA-256 is locked in the experiment schema, and the loader refuses to run if it differs. Preprocessing resizes to {{cfg.data.student_res|int}}×{{cfg.data.student_res|int}} (student) or {{cfg.data.teacher_res|int}}×{{cfg.data.teacher_res|int}} (teacher) and normalises to [−1,&nbsp;1]. Training augmentation is a horizontal flip and a random resized crop keeping {{cfg.data.crop_axis_fraction.0|f1}}–{{cfg.data.crop_axis_fraction.1|f1}} of each axis, matching the MLPerf reference. Nothing else is used, because every additional augmentation is an additional way to change calibration.</p>
+
+<h3>4.3&nbsp;&nbsp;A label-definition shift and the in-definition frame</h3>
+<p>The first pipeline sanity check showed that the baseline student was much less accurate on validation than on its own training frame, with almost all its errors being missed persons. We ruled out channel order, an inference-mode or batch-normalisation fault, an INT8 fault and label imbalance. The cause turned out to be documented in the dataset itself&nbsp;[21]:</p>
+<ul>
+<li>Wake Vision's quality training labels exclude persons occupying less than 5% of the image by default.</li>
+<li>Its validation and test labels were produced by annotators instructed to mark a person present "anywhere in the image".</li>
+<li>VWW, the anchor test set, uses a 0.5% threshold&nbsp;[20].</li>
+</ul>
+<p>A model trained on the first definition and graded on the second will under-call persons, and it will do so <i>confidently</i>, because it was taught that small people are "no person". On its training frame the baseline's mean <i>p</i> sits {{g1.training_frame.calibration_in_the_large|sgn3}} from the base rate. On validation the gap is {{g1.validation_full.calibration_in_the_large|sgn3}}.</p>
+<p>To keep selection from optimising against this shift, all model selection uses an <b>in-definition validation frame</b>: negatives plus near- and medium-distance positives (N&nbsp;=&nbsp;{{a.slice_n.frame|int}}). The frame is built from the manifest's own tags. It was fixed before any teacher was trained, and its size is checked wherever it is rebuilt. Far and untagged positives (N&nbsp;=&nbsp;{{a.slice_n.outside_frame|int}}) are reported as shift. The frame approximates the 5% rule; it does not implement it, since distance tags are a coarser property than box area. The untagged positives deserve a note. None has a non-depiction person box in Open Images; they are mostly object-centric images (vehicles, boats) with an incidental bystander, labelled "person" under the "anywhere" rule.</p>
+
+<h3>4.4&nbsp;&nbsp;Student</h3>
+<p>MobileNetV1&nbsp;×0.25 at {{cfg.data.student_res|int}}×{{cfg.data.student_res|int}}×3 with a two-way softmax head: {{dm.baseline_int8.params|int}} parameters, ported from the MLPerf&nbsp;Tiny reference as it actually trained. It is trained with Adam, batch {{h.student_cfg.batch_size|int}}, for {{h.student_epochs|int}} epochs in three learning-rate stages, keeping the last epoch's weights. Student training is bit-reproducible on GPU. Fixed seeds give byte-identical initial weights, byte-identical augmented batches and byte-identical trained weights, and a two-process check of this runs before every new training configuration. Training resumes byte-identically from per-epoch checkpoints. This was exercised when one seed-2 run was interrupted by a host shutdown and resumed.</p>
+
+<h3>4.5&nbsp;&nbsp;Teachers and their selection rules</h3>
+<p>Both teachers are ImageNet-pretrained ResNet-50&nbsp;[23] at {{cfg.data.teacher_res|int}}×{{cfg.data.teacher_res|int}} with a new two-way head ({{dm.teacher_a.params|int}} parameters). Fine-tuning uses batch {{h.teacher_cfg.batch_size|int}} with {{h.teacher_cfg.accumulation_steps|int}}-step gradient accumulation (the GPU has 8&nbsp;GB), mixed precision, and BatchNorm in inference mode. A frozen-backbone warm-up epoch is followed by full fine-tuning on a 10-epoch schedule sized to the compute available.</p>
+<ul>
+<li><b>Teacher A</b> trains with cross-entropy and keeps the epoch with the best frame accuracy.</li>
+<li><b>Teacher B</b> trains with focal loss, FL&nbsp;=&nbsp;−(1&nbsp;−&nbsp;<i>p<sub>t</sub></i>)<sup>γ</sup>&nbsp;log&nbsp;<i>p<sub>t</sub></i>, γ&nbsp;=&nbsp;{{cfg.teacher.focal_gamma|f0}}. It keeps the epoch with the lowest frame ECE<sub>TL</sub> among epochs whose frame accuracy is at least the paired Teacher A's selected accuracy minus one point. If no epoch qualifies, nothing is selected, and that triggers a pre-registered sweep over γ.</li>
+</ul>
+<p>Four things were fixed <b>before any teacher's ECE was read</b>: the ECE form for selection (top-label, adaptive-15), the frame, the accuracy floor, and a noise floor for teacher comparisons. The noise floor came from bootstrapping the baseline student's frame ECE<sub>TL</sub> ({{nf.resamples|int}} resamples): SD {{nf.bootstrap_sd|f4}}, so a teacher gap below {{nf.floor|f4}} is indistinguishable from resampling noise. Selecting Teacher B on accuracy "by habit" would silently collapse the grid's horizontal axis, so the selection code has its own tests.</p>
+
+<h3>4.6&nbsp;&nbsp;Distillation</h3>
+<p>The student minimises</p>
+<div class="eq">L = (1 − λ) · CE(<i>y</i>, <i>p<sub>S</sub></i>) + λ · τ<sup>2</sup> · KL( softmax(<i>z<sub>T</sub></i>/τ) ‖ softmax(<i>z<sub>S</sub></i>/τ) ) <span class="no">(2)</span></div>
+<p>with τ&nbsp;=&nbsp;{{h.kd.temperature|f0}} and λ&nbsp;=&nbsp;{{h.kd.lambda_kd|f1}}. These are <b>provisional</b> values. The protocol chooses τ&nbsp;∈&nbsp;{2,&nbsp;4} and λ&nbsp;∈&nbsp;{0.5,&nbsp;0.7} once, on C1, by validation NLL (never ECE), and then fixes them across all cells. Tuning them per cell would confound the teacher axis with temperature. The student keeps a probability output so that training, checkpointing and INT8 export use one unchanged model. Its logits are recovered inside the loss as log&nbsp;<i>p<sub>S</sub></i>, which is exact up to a shift that softmax ignores.</p>
+<p>Student seed <i>s</i> distils from teacher seed <i>s</i>, so the spread across seeds includes teacher-instance variance. Teacher logits are computed once per teacher and cached. The teacher checkpoint and the cache are both hashed, and a student refuses a cache that does not match. The cache is <b>single-view</b>: logits come from the unaugmented image while the student sees augmented crops. We measured the resulting mismatch by running each teacher on {{cm.teacher_a_s1_fp32.n|int}} augmented views. Decisions flip on {{cm.teacher_a_s2_fp32.flip_rate|pct1}}–{{cm.teacher_a_s1_fp32.flip_rate|pct1}} of views for Teacher A and {{cm.teacher_b_s2_fp32.flip_rate|pct1}}–{{cm.teacher_b_s1_fp32.flip_rate|pct1}} for Teacher B (Appendix&nbsp;F).</p>
+
+<h3>4.7&nbsp;&nbsp;Quantization</h3>
+<p>Each student is converted to a full-integer TFLite model with int8 input and output, using {{cfg.quant.rep_samples|int}} fixed clean validation images (seed {{cfg.quant.rep_seed|int}}) as the representative set. Every INT8 student is {{r.c1_s1_int8_cleanrep.val.size_kb|f1}}&nbsp;KB. That is within MLPerf&nbsp;Tiny's reference size of 325&nbsp;KB&nbsp;[5]; a single copy fills most of that budget, which is what rules out ensembles. The TFLite Micro interpreter itself measures a tensor arena of {{r.c1_s1_int8_cleanrep.val.arena_kb|f1}}&nbsp;KB. Each arena probe runs in a child process, because the interpreter can abort outright on degenerate quantization scales.</p>
+
+<h3>4.8&nbsp;&nbsp;Evaluation sets</h3>
+<div class="tblock"><div class="tcap"><b>Table 2.</b> Evaluation sets and slices (counts from the locked manifests). Slices on different axes cover different populations and are never pooled.</div>
+<table><thead><tr><th>Set / slice</th><th>Definition</th><th>N</th><th>Read by selection?</th></tr></thead><tbody>
+<tr><td>WV validation, full</td><td>every record</td><td>{{a.slice_n.full|int}}</td><td>no</td></tr>
+<tr><td>In-definition frame</td><td>negatives + near + medium positives</td><td>{{a.slice_n.frame|int}}</td><td>yes (teachers, τ/λ)</td></tr>
+<tr><td>Outside frame</td><td>far + untagged positives</td><td>{{a.slice_n.outside_frame|int}}</td><td>no</td></tr>
+<tr><td>Distance: near / medium / far</td><td>positives by tag</td><td>{{a.slice_n.near|int}} / {{a.slice_n.medium|int}} / {{a.slice_n.far|int}}</td><td>near, medium via frame</td></tr>
+<tr><td>Untagged positives</td><td>no distance tag</td><td>{{a.slice_n.untagged|int}}</td><td>no</td></tr>
+<tr><td>Lighting: dark / normal / bright</td><td>partitions validation</td><td>{{a.slice_n.dark|int}} / {{a.slice_n.normal_lighting|int}} / {{a.slice_n.bright|int}}</td><td>no</td></tr>
+<tr><td>VWW test</td><td>COCO minival, 0.5% rule, overlap removed</td><td>{{count.vww_n|int}}</td><td>never</td></tr>
+<tr><td>WV test (+ slices)</td><td>sealed</td><td>—</td><td>never</td></tr>
+</tbody></table></div>
+
+<h3>4.9&nbsp;&nbsp;Statistical protocol</h3>
+<p>Two sources of variation must be kept apart. <b>Seed variation</b> covers which teacher instance and which student initialisation one happens to get. With two seeds it can be described but not tested, so we report both values and their range. The protocol's three-seed requirement is not yet met, and with two teacher seeds per objective every teacher-axis statement is descriptive. <b>Evaluation-sample variation</b> covers which images one happens to evaluate on. Within a seed, two models scored on the same images are compared with a <b>paired bootstrap</b>: {{a.provenance.bootstrap.resamples|int}} resamples of images, each resample scoring both models on the same draw, giving a 95% percentile interval for the difference. Pairing removes the shared sampling noise that an unpaired comparison would double-count. An interval that excludes zero says the difference is not an artefact of <i>which images</i> were used. It says nothing about which seed was drawn.</p>
+
+<h3>4.10&nbsp;&nbsp;Safeguards against leakage and self-deception</h3>
+<ul>
+<li><b>Locked inputs.</b> The manifest hash, a sealed test split, and teacher and cache hashes bound to every student.</li>
+<li><b>Fixed rules before data.</b> The selection frame, the selection ECE form, the accuracy floor and the noise floor were all fixed before the quantities they govern were read. When Teacher B's lowest-ECE epoch missed its accuracy floor by {{h.b1_best_shortfall|f4}} at seed 1, the rule was not bent.</li>
+<li><b>Too-good results trigger an audit.</b> The first C3 result, a large calibration gain at no accuracy cost, triggered a mandatory stop and a leak audit. The audit recomputed metrics from saved predictions against manifest labels. It confirmed that both logit caches cover exactly the training records, that training and validation shards are disjoint, and that no image in training is an exact duplicate of one in validation or VWW test. It came back clean. The direction then repeated on an independently trained second seed.</li>
+<li><b>Numbers by program only.</b> No metric is typed into this document. A builder fills it from result files, cross-checks {{checked|int}} recomputed values against them (largest discrepancy {{worst|f6}}, at float32 storage rounding), and refuses to render if any of the {{n_claims|raw}} directional claims in the text fails against the data. Two draft sentences did fail this check during writing and were corrected.</li>
+<li><b>Failures stay on record.</b> The pipeline sanity gate failed once (Section&nbsp;5.2). It was diagnosed, not re-run until it passed.</li>
+</ul>

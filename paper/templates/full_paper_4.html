@@ -1,0 +1,152 @@
+<!-- ========================= 6 ========================= -->
+<h2 class="sec">6&nbsp;&nbsp;Discussion</h2>
+<h3>6.1&nbsp;&nbsp;What transferred, and what did not</h3>
+<p>Both teachers produce students that inherit the <b>sign and rough size of the teacher's confidence offset</b>. The evidence comes in three independent forms. The distributions of <i>p</i> (Figure&nbsp;5) show it. The confidence gaps (Figure&nbsp;6) show it. And the fitted temperatures point in opposite directions for the two students (Section&nbsp;5.8). This is a reproducible effect of the teacher recipe: it holds on two seeds, both evaluation sets, both precisions and four binnings, on an audited pipeline.</p>
+<p>It is also <b>narrower than "calibration transfers"</b>. On the inputs the students were trained to recognise, the two students are equally calibrated. After a single post-hoc scalar, the student of the sharp teacher is no worse than the student of the soft one. What does not appear to transfer is anything instance-level: knowledge of <i>which</i> inputs the teacher is unsure about. If it did, C3's advantage would survive temperature scaling, and C3 would rank its errors consistently better than C1. Neither holds. This is the framing of Section&nbsp;3.6 made empirical: softmax distillation carries the teacher's sharpness profile, not its uncertainty.</p>
+
+<h3>6.2&nbsp;&nbsp;Why an underconfident teacher helps</h3>
+<p>The student's overconfidence has two sources. Hard-label cross-entropy pushes it towards certainty once training accuracy saturates, as for any modern network&nbsp;[1]. On top of that, the label-definition shift makes it certain about a class of images, small and incidental persons, that it was taught to call "no person". The distillation loss mixes these hard-label pressures with the teacher's soft targets at weight λ. A sharp teacher's targets add to the pressure towards certainty. An underconfident teacher's targets oppose it. The student lands between its two sources of supervision, and with an underconfident teacher, "between" happens to be close to calibrated. Read this way, C3's good calibration is partly a <i>cancellation</i> of two opposing errors. It would not survive a different λ, a different γ, or a teacher whose underconfidence were larger, and the sweep and the γ loop-back will test exactly that.</p>
+
+<h3>6.3&nbsp;&nbsp;Quantization and sharpness interact</h3>
+<p>INT8's calibration cost is small on average but not uniform. It is concentrated in students sharp enough to reach the zero point of the output grid. A teacher recipe that softens the student therefore also protects it against quantization's NLL penalty. This is a concrete instance of a general point: the stages of a compression pipeline cannot be evaluated in isolation. A quantization study that used only cross-entropy-distilled students would overstate INT8's cost in NLL. One that used only softened students would understate it.</p>
+
+<h3>6.4&nbsp;&nbsp;Implications for deployment</h3>
+<p>For a practitioner shipping an always-on detector, three conclusions follow from these results.</p>
+<ol>
+<li><b>Measure calibration on the INT8 artifact, with NLL.</b> Accuracy and ECE barely move under INT8; saturation shows up only in NLL and in the count of outputs at exactly zero. Both are cheap to report.</li>
+<li><b>Temperature-scale the deployed model.</b> One scalar fitted on in-definition validation data removed the teacher-recipe gap here, and it can be applied on the host to a fully integer model. Of everything in this study, it is the cheapest calibration intervention.</li>
+<li><b>Do not expect either to fix confident errors on unfamiliar inputs.</b> On the outside-frame population every student fails at recall while remaining confident. A global scale can lower that confidence uniformly but cannot single those inputs out. That requires instance-level uncertainty, which is what the evidential head is meant to provide and what remains to be measured.</li>
+</ol>
+
+<h3>6.5&nbsp;&nbsp;Implications for evaluation practice</h3>
+<p>Two practices made the difference between a misleading result and an informative one. The first is <b>reporting both ECE forms</b>. Against the baseline, the two forms ranked C1 in opposite directions (Section&nbsp;5.9), and the positive-class form alone exposed the one-directional bias in Figure&nbsp;8. The second is <b>decomposing by input population</b>. Without the frame split, the C3 result reads as a general calibration improvement. With it, it reads as a confidence offset that matters on shifted inputs. The two readings lead to different engineering decisions.</p>
+
+<h3>6.6&nbsp;&nbsp;The dataset lesson</h3>
+<p>The largest single source of miscalibration in this study is neither distillation nor quantization. It is that Wake Vision's quality training labels and its evaluation labels define "person" differently. Any study that trains on <code>train_quality</code> and reports calibration on Wake Vision validation or test is partly measuring that shift. We recommend that such studies report an in-definition subset alongside the full split. The relabelled splits' distance tags make that easy to construct, and it is what made the present decomposition possible.</p>
+
+<!-- ========================= 7 ========================= -->
+<h2 class="sec">7&nbsp;&nbsp;Threats to Validity and Limitations</h2>
+<h3>7.1&nbsp;&nbsp;Statistical conclusion validity</h3>
+<ul>
+<li><b>Two seeds.</b> The protocol requires three per cell, and the baseline has one. Bootstrap intervals speak only to evaluation-sample variation, not to seed variation. With two teacher seeds per objective, complete rank separation of teachers has a permutation p of 1/6. Every teacher-axis statement in this paper is therefore descriptive. The direction of the C3–C1 effect is stable across seeds; its magnitude is not.</li>
+<li><b>ECE is a biased estimator</b>&nbsp;[11]. We mitigate this with four binnings, two forms, proper scores and a measured noise floor, but we do not de-bias it.</li>
+</ul>
+<h3>7.2&nbsp;&nbsp;Internal validity</h3>
+<ul>
+<li><b>Provisional τ and λ.</b> The distillation hyperparameters precede the pre-registered sweep. The cancellation account of Section&nbsp;6.2 predicts that the C3 effect depends on λ.</li>
+<li><b>Shortened teacher schedule.</b> Ten epochs, sized to the available compute. Teachers will be retrained on a full schedule, or the decision not to will be recorded.</li>
+<li><b>The teacher selection rule is a hard cut.</b> At seed 1, Teacher B's lowest-ECE epoch missed the accuracy floor by {{h.b1_best_shortfall|f4}} and was ineligible, so a marginally different floor would select a different teacher. We kept the rule as pre-registered.</li>
+<li><b>One focal γ.</b> The recipe was compared, not focal loss in general.</li>
+<li><b>Single-view logit cache.</b> The student's soft targets come from unaugmented images. The mismatch is measured (Appendix&nbsp;F) but not corrected.</li>
+<li><b>Post-hoc analyses.</b> The frame decomposition and temperature scaling were run after the main results were seen. The frame itself was defined before any teacher was trained, for a different purpose (model selection).</li>
+</ul>
+<h3>7.3&nbsp;&nbsp;Construct validity</h3>
+<ul>
+<li><b>The frame approximates the training rule.</b> It is built from distance tags, which are coarser than person-box area, so a few in-frame positives are small and a few out-of-frame positives are large.</li>
+<li><b>"Calibration-aware teacher" means one recipe.</b> Generalising to "calibrated teachers make calibrated students" would be unwarranted, and is contradicted here: the teacher with the higher ECE produced the student with the lower ECE.</li>
+</ul>
+<h3>7.4&nbsp;&nbsp;External validity</h3>
+<ul>
+<li><b>One task, one student, one teacher architecture, one dataset family.</b></li>
+<li><b>Latency</b> in the accompanying demonstration was measured on a laptop CPU, not on a microcontroller. No timing claim is made.</li>
+<li><b>No subgroup tags on the training split.</b> The training frame's subgroup representativeness cannot be checked.</li>
+<li><b>Not yet measured:</b> the evidential cells and their two INT8 variants, shift on the sealed test slices, and a shift-mixed representative dataset for quantization.</li>
+</ul>
+
+<!-- ========================= 8 ========================= -->
+<h2 class="sec">8&nbsp;&nbsp;Pre-registered Next Steps</h2>
+<p>The following steps are fixed in the project's build specification and decision log, and none of their outcomes has been read.</p>
+<ol>
+<li><b>Distillation sweep.</b> τ&nbsp;∈&nbsp;{2,&nbsp;4}&nbsp;×&nbsp;λ&nbsp;∈&nbsp;{0.5,&nbsp;0.7} on C1 seed 1, selected by validation NLL (never ECE), then frozen for all cells. Results reported in a final paper use the swept values, or are rerun.</li>
+<li><b>Third seed</b> for both teachers and for C1 and C3, followed by the teacher-separation gate. If Teacher B still fails to separate on ECE, a γ sweep over {1,&nbsp;2,&nbsp;3} with one γ across seeds, strictly re-selected on ECE.</li>
+<li><b>Evidential cells (C2, C4).</b> A ReLU-evidence Dirichlet head trained from a tested reference implementation, distilled through its expected probability α/S (feature-level distillation is excluded by design), with evidence-collapse monitoring. Each is exported both as <code>full_int8</code> and <code>boundary_int8</code>; their calibration gap is a planned table in its own right.</li>
+<li><b>Three exports per checkpoint:</b> full-INT8 and boundary-INT8 with a clean representative set, and boundary-INT8 with a shift-mixed set drawn from validation slices, whose indices are excluded from clean-validation metrics.</li>
+<li><b>One unsealing of the Wake Vision test split</b>, for per-axis shift deltas (lighting, distance, depiction, perceived gender and age) that are never pooled across axes. Thin slices get restricted metrics, and every table header prints N. Test results will be reported twice, on the full split and on an in-definition subset.</li>
+<li><b>Temperature scaling and MC Dropout</b> as baselines on every artifact, at matched operating points.</li>
+</ol>
+<div class="hyp"><b>The question the remaining cells answer.</b> Softmax distillation transferred a global confidence scale. Does an evidential student, distilled through its expected probability, carry instance-level uncertainty, lower confidence on exactly the out-of-definition inputs, through distillation and through full-INT8 quantization of its head? The decomposition in Section&nbsp;5.7 provides the test: an improvement that survives temperature scaling and concentrates where the softmax students are confidently wrong.</div>
+
+<!-- ========================= 9 ========================= -->
+<h2 class="sec">9&nbsp;&nbsp;Conclusion</h2>
+<p>We set out to measure something TinyML benchmarks leave out: whether a tiny, distilled, quantized detector's confidence is still honest. For a {{r.c1_s1_int8_cleanrep.val.size_kb|f0}}&nbsp;KB person detector, three conclusions follow, preliminary but consistent across two paired seeds and an audited pipeline.</p>
+<p>Post-training INT8 quantization barely moves calibration on average. Its cost is concentrated in over-sharp students, which round some "no person" calls to exactly zero. Distilling from a calibration-aware but underconfident teacher yields a less overconfident student, with lower top-label ECE on both evaluation sets, even though that teacher is the less calibrated of the two. That improvement is a transferred confidence scale. It vanishes inside the training-label definition, concentrates on inputs the training labels excluded, and is recovered by one post-hoc temperature.</p>
+<p>In one sentence: <b>the student inherits its teacher's sharpness, not its knowledge of what it does not know.</b> Whether a single-pass evidential head can carry the second thing through distillation and integer quantization is what the rest of the experimental grid is built to answer. The protocol for answering it, including the seal on the data that will answer it, is already in place.</p>
+
+<!-- ========================= 10 ========================= -->
+<h2 class="sec">10&nbsp;&nbsp;Reproducibility and Broader Impact</h2>
+<h3>10.1&nbsp;&nbsp;Reproducibility</h3>
+<p>Code, configurations, the hashed split manifests and every result file are in the project repository at commit <code>{{git.sha|raw}}</code>. The repository has {{git.test_modules|raw}} test modules with {{git.tests|raw}} tests and a decision log of {{git.adrs|raw}} entries. Every result file records cell, seed, precision, representative set, manifest hash, git commit, TensorFlow version ({{tf|raw}}) and timestamp. Student training is bit-reproducible from a config and a seed. Teacher training is not, and teachers are pinned instead by the SHA-256 of their checkpoints and logit caches. This document is regenerated from those files by <code>scripts/build_report.py</code>. The builder cross-checks {{checked|int}} recomputed values against the result files and asserts each of the {{n_claims|raw}} directional claims listed in Appendix&nbsp;G before rendering. A rerun that reversed any of them would fail to produce this document rather than produce a stale one.</p>
+<h3>10.2&nbsp;&nbsp;Broader impact</h3>
+<p>Person detection on always-on cameras raises privacy and surveillance concerns that a calibration study does not resolve. Our motivation is that, where such systems are deployed, a detector that knows when it is unsure is preferable to one that does not. It defers more, triggers fewer confident false alarms, and gives the surrounding system a basis for asking for help. The datasets used carry perceived-gender and perceived-age tags. The full protocol reports per-subgroup results with restricted metrics on thin slices rather than dropping them, because a detector that is well calibrated on average and poorly calibrated for a subgroup is a fairness problem as well as a reliability one. Those results await the unsealing of the test split. No new data was collected for this work.</p>
+
+<h2 class="sec">References</h2>
+<ol class="refs">
+<li>C. Guo, G. Pleiss, Y. Sun, K. Q. Weinberger. On calibration of modern neural networks. <i>ICML</i>, 2017.</li>
+<li>G. Hinton, O. Vinyals, J. Dean. Distilling the knowledge in a neural network. arXiv:1503.02531, 2015.</li>
+<li>B. Jacob et&nbsp;al. Quantization and training of neural networks for efficient integer-arithmetic-only inference. <i>CVPR</i>, 2018.</li>
+<li>R. Krishnamoorthi. Quantizing deep convolutional networks for efficient inference: a whitepaper. arXiv:1806.08342, 2018.</li>
+<li>C. Banbury et&nbsp;al. MLPerf Tiny benchmark. <i>NeurIPS Datasets and Benchmarks</i>, 2021. arXiv:2106.07597.</li>
+<li>S. Stanton, P. Izmailov, P. Kirichenko, A. A. Alemi, A. G. Wilson. Does knowledge distillation really work? <i>NeurIPS</i>, 2021.</li>
+<li>T.-Y. Lin, P. Goyal, R. Girshick, K. He, P. Dollár. Focal loss for dense object detection. <i>ICCV</i>, 2017.</li>
+<li>J. Mukhoti, V. Kulharia, A. Sanyal, S. Golodetz, P. Torr, P. Dokania. Calibrating deep neural networks using focal loss. <i>NeurIPS</i>, 2020.</li>
+<li>M. P. Naeini, G. F. Cooper, M. Hauskrecht. Obtaining well calibrated probabilities using Bayesian binning. <i>AAAI</i>, 2015.</li>
+<li>J. Nixon, M. Dusenberry, L. Zhang, G. Jerfel, D. Tran. Measuring calibration in deep learning. <i>CVPR Workshops</i>, 2019.</li>
+<li>A. Kumar, P. Liang, T. Ma. Verified uncertainty calibration. <i>NeurIPS</i>, 2019.</li>
+<li>M. Minderer et&nbsp;al. Revisiting the calibration of modern neural networks. <i>NeurIPS</i>, 2021.</li>
+<li>Y. Ovadia et&nbsp;al. Can you trust your model's uncertainty? Evaluating predictive uncertainty under dataset shift. <i>NeurIPS</i>, 2019.</li>
+<li>R. Müller, S. Kornblith, G. Hinton. When does label smoothing help? <i>NeurIPS</i>, 2019.</li>
+<li>Y. Gal, Z. Ghahramani. Dropout as a Bayesian approximation: representing model uncertainty in deep learning. <i>ICML</i>, 2016.</li>
+<li>B. Lakshminarayanan, A. Pritzel, C. Blundell. Simple and scalable predictive uncertainty estimation using deep ensembles. <i>NeurIPS</i>, 2017.</li>
+<li>M. Sensoy, L. Kaplan, M. Kandemir. Evidential deep learning to quantify classification uncertainty. <i>NeurIPS</i>, 2018.</li>
+<li>R. David et&nbsp;al. TensorFlow Lite Micro: embedded machine learning for TinyML systems. <i>MLSys</i>, 2021.</li>
+<li>A. G. Howard et&nbsp;al. MobileNets: efficient convolutional neural networks for mobile vision applications. arXiv:1704.04861, 2017.</li>
+<li>A. Chowdhery, P. Warden, J. Shlens, A. Howard, R. Rhodes. Visual Wake Words dataset. arXiv:1906.05721, 2019.</li>
+<li>C. Banbury et&nbsp;al. Wake Vision: a tailored dataset and benchmark suite for TinyML computer vision applications. arXiv:2405.00892, 2024.</li>
+<li>Y. Geifman, R. El-Yaniv. Selective classification for deep neural networks. <i>NeurIPS</i>, 2017.</li>
+<li>K. He, X. Zhang, S. Ren, J. Sun. Deep residual learning for image recognition. <i>CVPR</i>, 2016.</li>
+<li>G. W. Brier. Verification of forecasts expressed in terms of probability. <i>Monthly Weather Review</i>, 1950.</li>
+<li>T.-Y. Lin et&nbsp;al. Microsoft COCO: common objects in context. <i>ECCV</i>, 2014.</li>
+<li>A. Kuznetsova et&nbsp;al. The Open Images Dataset V4. <i>International Journal of Computer Vision</i>, 2020.</li>
+</ol>
+
+<!-- ========================= Appendices ========================= -->
+<h2 class="sec">Appendix A&nbsp;&nbsp;Metric Conventions</h2>
+<ul>
+<li><b>Prediction rule.</b> "Person" iff <i>p</i> exceeds one half; an exact tie predicts "no person". The number of exact ties is reported per artifact.</li>
+<li><b>NLL.</b> True-class probability clipped to [ε,&nbsp;1&nbsp;−&nbsp;ε], ε&nbsp;=&nbsp;10<sup>−12</sup>. The clip count is reported per artifact. Clipping is asymmetric across artifacts, because INT8 softmax outputs can be exactly zero while float outputs essentially never are.</li>
+<li><b>Brier.</b> Binary positive-class form. The two-class form that sums over both classes is exactly twice this value.</li>
+<li><b>ECE.</b> Equal-width 10/15/20 bins and adaptive equal-mass 15 bins with ties kept together, in top-label and positive-class formulations. Headline: top-label adaptive-15.</li>
+<li><b>AURC.</b> Area under the risk–coverage step curve over distinct confidence thresholds. Excess AURC subtracts the AURC of a perfect ranking with the same number of errors, floored at zero.</li>
+<li><b>Sharpness share.</b> Fraction of outputs with <i>p</i> below 0.02 or above 0.98.</li>
+<li><b>Temperature scaling.</b> One scalar <i>T</i> minimising frame NLL of softmax(<i>z</i>/<i>T</i>), found by bisection on the NLL gradient. For INT8 models the logit is recovered from <i>p</i> after clipping it away from the ends.</li>
+</ul>
+
+<h2 class="sec">Appendix B&nbsp;&nbsp;All Paired Comparisons</h2>
+<div class="tblock"><div class="tcap"><b>Table B1.</b> Every paired-bootstrap comparison, INT8 and FP32 ({{a.provenance.bootstrap.resamples|int}} resamples, seed {{a.provenance.bootstrap.seed|int}}). Bold: the 95% interval excludes zero. ECE<sub>PC</sub> uses 15 equal-width bins here.</div>{{tbl.boot_all|raw}}</div>
+
+<h2 class="sec">Appendix C&nbsp;&nbsp;Slice-Level Calibration</h2>
+<div class="tblock"><div class="tcap"><b>Table C1.</b> Top-label adaptive-15 ECE per validation slice. On small positive-only slices this is a coarse estimate; the confidence gap (Table&nbsp;9) is the more direct reading.</div>{{tbl.slice_ece|raw}}</div>
+
+<h2 class="sec">Appendix D&nbsp;&nbsp;Deployment Footprint</h2>
+<div class="tblock"><div class="tcap"><b>Table D1.</b> Parameters, file size and single-thread CPU latency (median of {{lat.runs|int}} runs on a laptop CPU, preprocessed input). This is not a microcontroller measurement.</div>{{tbl.latency|raw}}</div>
+<div class="two"><div class="tblock"><div class="tcap"><b>Table D2.</b> Student learning-rate stages.</div>{{tbl.student_stages|raw}}</div>
+<div class="tblock"><div class="tcap"><b>Table D3.</b> Teacher fine-tuning stages.</div>{{tbl.teacher_stages|raw}}</div></div>
+
+<h2 class="sec">Appendix E&nbsp;&nbsp;Data Pipeline Details</h2>
+<p><b>Acquisition.</b> Wake Vision was fetched as parquet shards from its public Hugging Face mirror: validation and test in full, and <code>train_quality</code> parts 0–1. A resumable fetcher verified each shard's SHA-256 against the mirror's LFS ids. The TFDS route was abandoned because it builds the dataset from source and fetches the excluded noisy split first.</p>
+<p><b>Manifest.</b> One JSON file lists shard, row, label and tags for every record. Its SHA-256 is hard-coded in the schema, the loader reads nothing else, and the file is never edited after its hash was committed.</p>
+<p><b>Subgroup audit.</b> Counts were reproduced from the manifest against the dataset paper's published table. Where they diverge (distance and depiction), the measured manifest counts are used and the divergence is recorded. Slices too small for 15-bin ECE were frozen as restricted before any model ran.</p>
+<p><b>VWW construction.</b> COCO&nbsp;2014 minival ids, the 0.5% non-crowd person-area rule from TensorFlow's reference script, and removal of Flickr-id overlaps with the training frame. Minival was confirmed to be a subset of COCO val2014.</p>
+<p><b>Determinism.</b> GPU-level determinism flags replace TensorFlow's global op-determinism switch. Three scripts check byte-identical initial weights and trained weights, byte-identical augmented batches across processes and thread pools, and two-process training determinism for every new configuration.</p>
+
+<h2 class="sec">Appendix F&nbsp;&nbsp;Teacher Logit Cache</h2>
+<div class="tblock"><div class="tcap"><b>Table F1.</b> Single-view cache mismatch: teacher outputs on augmented training views against the cached unaugmented outputs.</div>{{tbl.cache|raw}}</div>
+<p>The KL divergence is measured at the distillation temperature, which is the quantity the student actually sees. Teacher B's lower KL reflects its softer outputs: at τ&nbsp;=&nbsp;{{h.kd.temperature|f0}}, two soft distributions differ less than two sharp ones.</p>
+
+<h2 class="sec">Appendix G&nbsp;&nbsp;Claims Asserted at Build Time</h2>
+<p>Each statement below is checked against the result files by <code>scripts/build_report.py</code> before this document is rendered.</p>
+{{claims|raw}}
+
+<h2 class="sec">Appendix H&nbsp;&nbsp;Artifact Provenance</h2>
+<div class="tblock"><div class="tcap"><b>Table H1.</b> The git commit each evaluated artifact was produced at, from its result file.</div>{{tbl.provenance|raw}}</div>
+</body></html>
